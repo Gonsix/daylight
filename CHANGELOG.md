@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.8
+
+- Allow opening multiple Daylight dashboards across tabs and pop-out windows, with independent per-view state.
+- Update the opening command to **Open dashboard in new tab** so it always opens a new tab instead of focusing an existing view in another window.
+- Update the ribbon icon to reveal an existing dashboard in the current window (or open a new tab in that window if none exists), and open a new tab on Cmd/Ctrl+click.
+
 ## 0.4.7
 
 - Allow editing a task's title directly from the details sidebar with validation, non-colliding file renaming, subfolder preservation, and rollback safety on rename failure.

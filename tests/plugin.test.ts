@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 
 async function loadPlugin(saved: any = null, existing: any[] = [], storageError?: Error, modernSettings = false) {
   const result=await build({loader:{'.md':'text'},entryPoints:[path.resolve('src/main.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','preact','preact/*']});
-  const registrations:any={notices:[],errors:[]};
+  const registrations:any={notices:[],errors:[],openedLeaves:[],leafArgs:[],revealedLeaves:[]};
   let layoutReady=false;
   class Plugin {
     app:any; registerEvent() {} register(callback:any) { registrations.cleanup = callback; }
@@ -28,12 +28,13 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
   const storageFiles=new Map<string,any>();
   class MarkdownRenderChild { constructor(public containerEl:any){} }
   const require=createRequire(path.join(process.cwd(),'package.json'));const module={exports:{} as any};
-  vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,window:{setTimeout,clearTimeout},console:{...console,error:(...args:any[])=>registrations.errors.push(args)},Intl,Date,setTimeout,clearTimeout,
+  const win = {setTimeout,clearTimeout};
+  vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,window:win,console:{...console,error:(...args:any[])=>registrations.errors.push(args)},Intl,Date,setTimeout,clearTimeout,
     require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder,requireApiVersion:()=>modernSettings,addIcon:()=>{},Plugin,PluginSettingTab:class { update(){registrations.settingsUpdated=(registrations.settingsUpdated??0)+1;} containerEl:any; constructor(..._args:any[]){} },Setting:class { setName(name:string){(registrations.settingNames??=[]).push(name);return this;} setDesc(){return this;} addText(){return this;} addButton(){return this;} addToggle(){return this;} addDropdown(callback:any){const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;} },Notice:class {constructor(message:string){registrations.notices.push(message);}},Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
   const plugin=new module.exports.default();
-  plugin.app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:()=>({setViewState:async(state:any)=>{registrations.opened=state;}}),revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;}}};
+  plugin.app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:(arg?:any)=>{registrations.leafArgs.push(arg);const leaf:any={setViewState:async(state:any)=>{registrations.opened=state;registrations.openedLeaves.push({leaf,state});}};return leaf;},revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;registrations.revealedLeaves.push(leaf);}}};
   await plugin.onload();
-  return { plugin, registrations, storageFiles };
+  return { plugin, registrations, storageFiles, win };
 }
 
 test('plugin loads and registers independent view, command and date-aware Markdown embeds', async () => {
@@ -41,7 +42,7 @@ test('plugin loads and registers independent view, command and date-aware Markdo
   assert.equal(registrations.view.type,'daylight');assert.equal(registrations.markdown.type,'daylight');
   assert.equal(registrations.view.factory({}).getDisplayText(),'Daylight');
   assert.equal(registrations.command.id,'open-daylight');
-  assert.equal(registrations.command.name,'Open dashboard');
+  assert.equal(registrations.command.name,'Open dashboard in new tab');
   assert.equal(typeof registrations.markdowns['vault-dashboard'],'function');
   registrations.command.callback();await new Promise(resolve=>setTimeout(resolve,0));
   assert.equal(registrations.opened.type,'daylight');
@@ -62,6 +63,7 @@ test('language defaults to English, persists, and is restored from settings', as
   await first.plugin.saveSettings();
   assert.equal(first.registrations.saved.language, 'ja');
   assert.equal(first.plugin.store.language, 'ja');
+  assert.equal(first.registrations.command.name, 'ダッシュボードを新しいタブで開く');
   const restored = await loadPlugin(first.registrations.saved);
   assert.equal(restored.plugin.settings.language, 'ja');
   assert.equal(restored.plugin.store.language, 'ja');
@@ -252,4 +254,57 @@ test('settings expose searchable definitions and refresh through the modern API 
   await registrations.changeLanguage('de');
   assert.equal(registrations.settingsUpdated, 1);
   assert.equal(tab.getSettingDefinitions()[0].name, 'Sprache');
+});
+
+test('open-daylight command always opens a new tab even with existing dashboards and creates independent views', async () => {
+  const existingLeaf = { id: 'existing' };
+  const { registrations } = await loadPlugin(null, [existingLeaf]);
+  registrations.command.callback();
+  registrations.command.callback();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(registrations.leafArgs, ['tab', 'tab']);
+  assert.equal(registrations.openedLeaves.length, 2);
+  assert.notEqual(registrations.openedLeaves[0].leaf, registrations.openedLeaves[1].leaf);
+  assert.equal(registrations.openedLeaves[0].state.type, 'daylight');
+  assert.equal(registrations.openedLeaves[0].state.active, true);
+  assert.equal(registrations.openedLeaves[1].state.type, 'daylight');
+  assert.equal(registrations.openedLeaves[1].state.active, true);
+  assert.equal(registrations.revealedLeaves.length, 2);
+  assert.equal(registrations.revealedLeaves[0], registrations.openedLeaves[0].leaf);
+  assert.equal(registrations.revealedLeaves[1], registrations.openedLeaves[1].leaf);
+  assert.equal(registrations.revealedLeaves.includes(existingLeaf), false);
+  const viewA = registrations.view.factory(registrations.openedLeaves[0].leaf);
+  const viewB = registrations.view.factory(registrations.openedLeaves[1].leaf);
+  assert.notEqual(viewA, viewB);
+  assert.equal(viewA.getViewType(), 'daylight');
+  assert.equal(viewB.getViewType(), 'daylight');
+});
+
+test('ribbon icon reuses dashboard in current window, opens a new tab from another window, and opens a new tab on modifier click', async () => {
+  const mainWin = {} as Window;
+  const popoutWin = {} as Window;
+  const popoutLeaf = { id: 'popout', getContainer: () => ({ win: popoutWin }) };
+  const existing = [popoutLeaf];
+  const { registrations } = await loadPlugin(null, existing);
+
+  registrations.ribbon({ view: mainWin });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(registrations.leafArgs, ['tab']);
+  assert.equal(registrations.openedLeaves.length, 1);
+  assert.equal(registrations.revealedLeaves[0], registrations.openedLeaves[0].leaf);
+
+  const mainLeaf = { id: 'main', getContainer: () => ({ win: mainWin }) };
+  existing.push(mainLeaf);
+  registrations.ribbon({ view: mainWin });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(registrations.openedLeaves.length, 1);
+  assert.equal(registrations.revealedLeaves[1], mainLeaf);
+
+  registrations.ribbon({ view: mainWin, metaKey: true });
+  registrations.ribbon({ view: mainWin, ctrlKey: true });
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.deepEqual(registrations.leafArgs, ['tab', 'tab', 'tab']);
+  assert.equal(registrations.openedLeaves.length, 3);
+  assert.equal(registrations.revealedLeaves[2], registrations.openedLeaves[1].leaf);
+  assert.equal(registrations.revealedLeaves[3], registrations.openedLeaves[2].leaf);
 });

@@ -140,14 +140,27 @@ export default class DaylightPlugin extends Plugin {
     this.store.language = this.settings.language;
     setLanguage(this.settings.language);
     this.registerView(VIEW_TYPE, leaf => new DaylightView(leaf, this.store));
-    const open = async () => {
-      const existing = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
-      const leaf = existing ?? this.app.workspace.getLeaf('tab');
-      if (!existing) await leaf.setViewState({ type: VIEW_TYPE, active: true });
+    const openInNewTab = async () => {
+      const leaf = this.app.workspace.getLeaf('tab');
+      await leaf.setViewState({ type: VIEW_TYPE, active: true });
       await this.app.workspace.revealLeaf(leaf);
     };
-    this.addRibbonIcon(DAYLIGHT_ICON, 'Daylight', () => void open());
-    this.openCommand = { id: 'open-daylight', name: t("ダッシュボードを開く"), callback: () => void open() };
+    const openExisting = async (targetWindow?: Window | null) => {
+      const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE);
+      const existing = targetWindow
+        ? leaves.find(leaf => leaf.getContainer?.().win === targetWindow)
+        : leaves[0];
+      if (existing) {
+        await this.app.workspace.revealLeaf(existing);
+        return;
+      }
+      await openInNewTab();
+    };
+    this.addRibbonIcon(DAYLIGHT_ICON, 'Daylight', evt => {
+      if (evt?.metaKey || evt?.ctrlKey) void openInNewTab();
+      else void openExisting(evt?.view ?? timerHost.activeWindow ?? timerHost);
+    });
+    this.openCommand = { id: 'open-daylight', name: t("ダッシュボードを新しいタブで開く"), callback: () => void openInNewTab() };
     this.addCommand(this.openCommand);
     let active = true;
     let readyFrame = 0;
@@ -178,7 +191,7 @@ export default class DaylightPlugin extends Plugin {
       }
       if (active) await this.store.prepareStartup();
       if (active && this.settings.openOnStartup) {
-        await open().catch(error => {
+        await openExisting().catch(error => {
           console.error(t("Daylight: 起動時の表示に失敗しました。"), error);
           new Notice(t("Daylightを開けませんでした。コマンドから開き直してください。"));
         });
@@ -210,7 +223,7 @@ export default class DaylightPlugin extends Plugin {
     this.store.sortOrderGap = this.settings.sortOrderGap;
     this.store.language = this.settings.language;
     setLanguage(this.settings.language);
-    if (this.openCommand) this.openCommand.name = t("ダッシュボードを開く");
+    if (this.openCommand) this.openCommand.name = t("ダッシュボードを新しいタブで開く");
     this.store.invalidate();
   }
   async changeRootFolder(value: string) {
