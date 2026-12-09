@@ -4,6 +4,10 @@
 /* Fill a standalone/hosted pane; note embeds retain their content height. */
 .daylight-host:not(.daylight-embed) { display: flex; flex-direction: column; }
 .daylight-host:not(.daylight-embed) > :is(.daylight-app, .daylight-prepared) { flex: 1 0 auto; }
+.daylight-host:not(.daylight-embed) .daylight-prepared,
+.daylight-host:not(.daylight-embed) .daylight-prepared > div:not(.daylight-loading-overlay) { display: flex; flex-direction: column; }
+.daylight-host:not(.daylight-embed) .daylight-prepared > div:not(.daylight-loading-overlay),
+.daylight-host:not(.daylight-embed) .daylight-prepared > div > .daylight-app { flex: 1 0 auto; }
 .daylight-prepared { position: relative; min-width: 0; }
 .daylight-pending { visibility: hidden; }
 .daylight-loading-overlay { position: absolute; inset: 0; display: flex; }
@@ -23,6 +27,7 @@
   --daylight-muted: #929eaf;
   --daylight-accent: #8fa8c3;
   position: relative; container-type: inline-size; isolation: isolate;
+  display: flex; flex-direction: column;
   box-sizing: border-box; min-height: 740px; width: 100%;
   padding: 26px; background: var(--daylight-bg); color: var(--daylight-text);
   font-family: var(--font-interface); font-size: 13px; line-height: 1.5;
@@ -68,8 +73,8 @@
 .daylight-completed { display: flex; align-items: center; gap: 7px; color: var(--daylight-muted); font-size: 11px; white-space: nowrap; }
 .daylight-completed input { width: 13px; height: 13px; margin: 0; }
 .daylight-app .daylight-filter-chip { display: flex; align-items: center; gap: 8px; padding: 4px 9px; border: 1px solid var(--daylight-border); border-radius: 6px; color: var(--daylight-text); background: var(--daylight-raised); font-size: 11px; }
-.daylight-layout { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(270px, 2fr); gap: 20px; align-items: stretch; }
-.daylight-side { display: grid; gap: 20px; min-width: 0; }
+.daylight-layout { display: grid; flex: 1 0 auto; grid-template-columns: minmax(230px, 1fr) minmax(270px, 2fr); gap: 20px; align-items: stretch; }
+.daylight-side { display: grid; align-content: start; gap: 20px; min-width: 0; }
 .daylight-schedule { display: flex; flex-direction: column; min-height: 0; }
 .daylight-schedule > .daylight-section-head { flex: 0 0 auto; }
 .daylight-panel { min-width: 0; background: var(--daylight-surface); border: 1px solid var(--daylight-border); border-radius: 10px; overflow: hidden; }
@@ -182,7 +187,7 @@
   .daylight-has-detail .daylight-header { margin-right: 350px; }
 }
 @container (max-width: 700px) {
-  .daylight-layout { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .daylight-layout { flex: 0 0 auto; grid-template-columns: minmax(0,1fr); gap: 16px; }
   .daylight-timeline-scroll { flex: 0 0 auto; height: 470px; }
   .daylight-app button.daylight-date { font-size: 20px; }
   .daylight-header { gap: 12px; }
