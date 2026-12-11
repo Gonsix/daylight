@@ -19,7 +19,7 @@ function CardNotes({ store, path, revision }: { store: DaylightStore; path: stri
   const [text,setText] = useState(''), [expanded,setExpanded] = useState(false);
   useEffect(() => {
     let alive = true;
-    store.notes(path).then(value => { if (alive) setText(value); }).catch(() => { if (alive) setText(''); });
+    store.cachedNotes(path).then(value => { if (alive) setText(value); }).catch(() => { if (alive) setText(''); });
     return () => { alive = false; };
   }, [store, path, revision]);
   if (!text) return null;
