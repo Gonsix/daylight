@@ -20,9 +20,9 @@ export function kanbanTasks(items: Item[], day: string, tab: TaskTab): Item[] {
   if (tab === 'day') rows.push(...carryovers(items,day).filter(i => i.kind === 'task'),...completedTasks(items,day));
   return [...new Map(rows.map(i => [i.path,i])).values()];
 }
-type CardMenuAction = 'open' | 'tab' | 'start' | 'pause' | 'finish' | 'delete';
+type CardMenuAction = 'open' | 'tab' | 'start' | 'pause' | 'finish' | 'detach' | 'delete';
 export type CardMenuEntry = { action: CardMenuAction } | { action: 'status'; status: Status; checked: boolean } | { action: 'separator' };
-/** Right-click menu layout for a kanban card: open, work controls (unfinished tasks only), statuses, delete. */
+/** Right-click menu layout for a kanban card: open, work controls (unfinished tasks only), statuses, detach (subtasks only), delete. */
 export function cardMenuEntries(item: Item, canDelete: boolean): CardMenuEntry[] {
   const entries: CardMenuEntry[] = [{ action: 'open' }, { action: 'tab' }];
   if (!['done','cancelled'].includes(item.status)) {
@@ -31,17 +31,26 @@ export function cardMenuEntries(item: Item, canDelete: boolean): CardMenuEntry[]
     if (running || item.status === 'on_going') entries.push({ action: 'finish' });
   }
   entries.push({ action: 'separator' }, ...Object.keys(STATUS).filter(isStatus).map(status => ({ action: 'status' as const, status, checked: item.status === status })));
+  if (item.parentTaskPath) entries.push({ action: 'detach' });
   if (canDelete) entries.push({ action: 'separator' }, { action: 'delete' });
   return entries;
+}
+/**
+ * Where a subtask row dragged out of its parent card lands when hovering `target` at vertical `fraction`:
+ * its own row/parent card cancels, another card's centre re-parents, anything else falls through to the column and detaches.
+ */
+export function subtaskDrop(items: Item[], child: Item, target: Item, fraction: number): 'none' | 'reparent' | 'detach' {
+  if (target.path === child.path || target.path === child.parentTaskPath) return 'none';
+  return fraction >= 0.25 && fraction <= 0.75 && canParent(items,child.path,target.path) ? 'reparent' : 'detach';
 }
 export function Kanban({ items, allItems = items, store, onSelect, onAddTask, onDelete }: { items: Item[]; allItems?: Item[]; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; onAddTask?: (status: Status) => void; onDelete?: (item: Item) => void }) {
   useLanguage();
   const [showOther,setShowOther] = useState(false), [over,setOver] = useState(''), [busy,setBusy] = useState<string | null>(null);
   const [menu,setMenu] = useState<string | null>(null), [query,setQuery] = useState('');
-  const dragged = useRef<Item | null>(null), saving = useRef(false);
+  const dragged = useRef<Item | null>(null), saving = useRef(false), detaching = useRef(false);
   const [parentOver,setParentOver] = useState('');
   const [orderOver,setOrderOver] = useState<{path:string;side:'before'|'after'} | null>(null);
-  const [draggedCard,setDraggedCard] = useState<{path:string;height:number} | null>(null);
+  const [draggedCard,setDraggedCard] = useState<{path:string;height:number;fromParent?:boolean} | null>(null);
   const [collapsed,setCollapsed] = useState<Set<string>>(() => new Set());
   const children=useMemo(()=>childTasks(allItems),[allItems]);
   const visibleItems = items.filter(i => `${i.title} ${i.projectLabel}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
@@ -80,6 +89,13 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
     catch(e) { new Notice((e as Error).message); }
     finally {saving.current=false;setBusy(null);}
   };
+  const detach = async (item: Item, status?: Status) => {
+    if (saving.current) return;
+    saving.current=true;setBusy(item.path);
+    try { await store.setParentTask(item,''); if (status && status !== item.status) await store.setStatus(item,status); setMenu(null); }
+    catch(e) { new Notice((e as Error).message); }
+    finally { saving.current=false;setBusy(null); }
+  };
   const openMenu = (e: TargetedMouseEvent<HTMLElement>, item: Item) => {
     if ((e.target as Element).closest('select,input,textarea')) return;
     e.preventDefault();e.stopPropagation();
@@ -90,6 +106,7 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
       start: { title: started ? t("作業を再開") : t("作業を開始"), icon: 'play', run: () => void execute(item,'start') },
       pause: { title: t("作業を一時停止"), icon: 'pause', run: () => void execute(item,'pause') },
       finish: { title: t("作業を終了して完了"), icon: 'square', run: () => void execute(item,'finish') },
+      detach: { title: t("親タスクから外す"), icon: 'unlink', run: () => void detach(item) },
       delete: { title: t("削除"), icon: 'trash-2', warning: true, run: () => onDelete?.(item) },
     };
     for (const entry of cardMenuEntries(item, !!onDelete)) {
@@ -102,6 +119,12 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
   const parentDragOver = (e: TargetedDragEvent<HTMLElement>, target: Item) => {
     if (!dragged.current || !e.dataTransfer) return;
     const rect=e.currentTarget.getBoundingClientRect(), fraction=(e.clientY-rect.top)/rect.height;
+    if (detaching.current) {
+      const drop=subtaskDrop(allItems,dragged.current,target,fraction);
+      if (drop === 'none') { e.stopPropagation();e.dataTransfer.dropEffect='none';setParentOver('');setOver('');return; }
+      if (drop === 'reparent' && !saving.current) { e.preventDefault();e.stopPropagation();e.dataTransfer.dropEffect='link';setOver('');setParentOver(target.path);return; }
+      setParentOver('');return;
+    }
     if (dragged.current.status !== target.status && (fraction < 0.25 || fraction > 0.75)) { setParentOver(''); setOrderOver(null); return; }
     if (target.path !== dragged.current.path && (fraction < 0.25 || fraction > 0.75)) {
       e.preventDefault();e.stopPropagation();if (e.dataTransfer) e.dataTransfer.dropEffect='move';setParentOver('');setOver('');
@@ -114,8 +137,9 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
     } else { e.dataTransfer.dropEffect='none';setParentOver(''); }
   };
   const parentDrop = (e: TargetedDragEvent<HTMLElement>, target: Item) => {
+    if (detaching.current && parentOver !== target.path) return;
     e.preventDefault();e.stopPropagation();
-    const child=dragged.current;dragged.current=null;setDraggedCard(null);setParentOver('');setOver('');
+    const child=dragged.current;dragged.current=null;detaching.current=false;setDraggedCard(null);setParentOver('');setOver('');
     const placement=orderOver;setOrderOver(null);
     if (child && placement?.path === target.path && child.status === target.status) {
       if (saving.current) return;
@@ -136,8 +160,9 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
           style={{'--daylight-state':color}}
           onDragOver={e => { if (dragged.current && isStatus(status) && !saving.current) { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect='move'; setOrderOver(null);setParentOver('');setOver(status); } }}
           onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) { setOver('');setOrderOver(null);setParentOver(''); } }}
-          onDrop={e => { e.preventDefault(); const item=dragged.current; dragged.current=null; setDraggedCard(null);setOrderOver(null);setParentOver('');setOver(''); if (item && isStatus(status)) void move(item,status); }}>
+          onDrop={e => { e.preventDefault(); const item=dragged.current, fromParent=detaching.current; dragged.current=null; detaching.current=false; setDraggedCard(null);setOrderOver(null);setParentOver('');setOver(''); if (item && isStatus(status)) void (fromParent ? detach(item,status) : move(item,status)); }}>
           <h3>{label}<span>{rows.length}</span></h3>
+          {draggedCard?.fromParent && over === status && <p className="daylight-kanban-detach-hint">{t("ドロップして親タスクから外す")}</p>}
           {rows.map(item => {
             const sessions = itemSessions(item), running = isTaskRunning(item), first = sessions[0], latest = sessions[sessions.length - 1];
             const displayStart = first?.start ?? item.taskStart ?? null, displayEnd = latest ? latest.end : (item.taskEnd ?? null);
@@ -147,11 +172,11 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
               : t("作業開始 {0} ／ 作業終了 {1}", displayStart != null ? `${dayKey(displayStart)} ${timeLabel(displayStart)}` : '未設定', displayEnd != null ? `${dayKey(displayEnd)} ${timeLabel(displayEnd)}` : '未設定');
             return <React.Fragment key={item.path}>
             <div className={`daylight-kanban-insertion${orderOver?.path === item.path && orderOver.side === 'before' ? ' is-active' : ''}`} style={{'--daylight-insertion-height': `${draggedCard?.height ?? 0}px`}} aria-hidden="true" onDragOver={e=>{if(orderOver?.path === item.path && orderOver.side==='before'){e.preventDefault();e.stopPropagation();if (e.dataTransfer) e.dataTransfer.dropEffect='move';}}} onDrop={e=>parentDrop(e,item)}><span>{t("ここに移動")}</span></div>
-            <article className={`daylight-kanban-card${parentOver === item.path ? ' is-parent-target' : ''}${draggedCard?.path === item.path ? ' is-dragging' : ''}`} onDragOver={e=>parentDragOver(e,item)} onDrop={e=>{if(dragged.current?.status !== item.status && parentOver !== item.path){setParentOver('');setOrderOver(null);return;} parentDrop(e,item);}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setParentOver('');}} draggable={!busy} aria-busy={busy === item.path}
+            <article className={`daylight-kanban-card${parentOver === item.path ? ' is-parent-target' : ''}${draggedCard?.path === item.path ? ' is-dragging' : ''}`} onDragOver={e=>parentDragOver(e,item)} onDrop={e=>{if(detaching.current && parentOver !== item.path)return; if(dragged.current?.status !== item.status && parentOver !== item.path){setParentOver('');setOrderOver(null);return;} parentDrop(e,item);}} onDragLeave={e=>{if(!e.currentTarget.contains(e.relatedTarget as Node|null))setParentOver('');}} draggable={!busy} aria-busy={busy === item.path}
             onClick={e => { if (!(e.target as Element).closest('button,select,input,textarea,label')) onSelect(item.path,e); }}
             onContextMenu={e => openMenu(e,item)}
             onDragStart={e => { if (!e.dataTransfer) return; if ((e.target as Element).closest('button,select')) {e.preventDefault();return;} dragged.current=item; setDraggedCard({path:item.path,height:e.currentTarget.getBoundingClientRect().height}); e.stopPropagation(); e.dataTransfer.effectAllowed='all'; e.dataTransfer.setData('application/x-daylight-task',item.path); }}
-            onDragEnd={() => { dragged.current=null;setDraggedCard(null);setOver('');setParentOver('');setOrderOver(null); }}>
+            onDragEnd={() => { dragged.current=null;detaching.current=false;setDraggedCard(null);setOver('');setParentOver('');setOrderOver(null); }}>
             {parentOver === item.path && <span className="daylight-parent-drop-hint">{t("このタスクの子にする")}</span>}
             <div className="daylight-kanban-card-head"><span className={`daylight-kanban-card-state${item.status === 'done' ? ' is-done' : ''}`} aria-hidden="true">{item.status === 'done' && <CompletedIcon />}</span><span className="daylight-kanban-project">{item.projectLabel || t("タスク")}</span>
               {!['done','cancelled'].includes(item.status) && (running ? <>
@@ -183,7 +208,8 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
             {workDuration(item) && <span className="daylight-kanban-meta daylight-work-duration">{t("作業時間")}{' '}{workDuration(item)}</span>}
             {!!children.get(item.path)?.length && <div className="daylight-child-tasks">
               <button type="button" className="daylight-child-toggle" aria-expanded={!collapsed.has(item.path)} onClick={()=>setCollapsed(prev=>{const next=new Set(prev);if(next.has(item.path))next.delete(item.path);else next.add(item.path);return next;})}>{t("サブタスク")}{' '}{children.get(item.path)!.filter(child=>child.status==='done').length}/{children.get(item.path)!.length}<span aria-hidden="true">{collapsed.has(item.path) ? '›' : '⌄'}</span></button>
-              {!collapsed.has(item.path) && children.get(item.path)!.map(child=><button key={child.path} type="button" className={`daylight-child-row${parentOver === child.path ? ' is-parent-target' : ''}`} title={`${child.title} · ${isStatus(child.status) ? STATUS[child.status].label : child.status || t("未設定")}`} onClick={e=>onSelect(child.path,e)} onContextMenu={e=>openMenu(e,child)} onDragOver={e=>parentDragOver(e,child)} onDrop={e=>parentDrop(e,child)}>
+              {!collapsed.has(item.path) && children.get(item.path)!.map(child=><button key={child.path} type="button" className={`daylight-child-row${parentOver === child.path ? ' is-parent-target' : ''}`} title={`${child.title} · ${isStatus(child.status) ? STATUS[child.status].label : child.status || t("未設定")}`} onClick={e=>onSelect(child.path,e)} onContextMenu={e=>openMenu(e,child)} onDragOver={e=>parentDragOver(e,child)} onDrop={e=>parentDrop(e,child)}
+                draggable={!busy} onDragStart={e=>{ if (!e.dataTransfer) return; e.stopPropagation(); dragged.current=child; detaching.current=true; setDraggedCard({path:child.path,height:0,fromParent:true}); e.dataTransfer.effectAllowed='all'; e.dataTransfer.setData('application/x-daylight-task',child.path); }}>
                 <span className={`daylight-child-status${child.status === 'done' ? ' is-done' : ''}`} style={{'--daylight-child-state':kanbanColor(child.status)}} aria-label={isStatus(child.status) ? STATUS[child.status].label : t("状態未設定")}>{child.status === 'done' && <CompletedIcon />}</span><span className="daylight-child-title">{child.title}</span>
               </button>)}
             </div>}

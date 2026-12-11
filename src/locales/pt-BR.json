@@ -259,5 +259,7 @@
   "セッション{0}の開始": "Início da sessão {0}",
   "セッション{0}の終了": "Fim da sessão {0}",
   "詳細を開く": "Abrir detalhes",
-  "新しいタブで開く": "Abrir em nova aba"
+  "新しいタブで開く": "Abrir em nova aba",
+  "親タスクから外す": "Remover da tarefa pai",
+  "ドロップして親タスクから外す": "Solte para remover da tarefa pai"
 }
