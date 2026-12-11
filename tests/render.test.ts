@@ -258,3 +258,19 @@ test('English dashboard and composers translate fixed labels and Japanese can be
     assert.ok(renderToStaticMarkup<any>(nodes[1]).includes('予定日（空欄で未定）'));
   } finally { i18n.setLanguage('ja'); }
 });
+
+test('card context menu offers work controls only for unfinished tasks and marks the current status',async()=>{
+  const result=await build({entryPoints:[path.resolve('src/Kanban.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','preact','preact/*']});
+  const module={exports:{} as {cardMenuEntries:(item:Item,canDelete:boolean)=>({action:string;status?:string;checked?:boolean})[]}},require=createRequire(path.join(process.cwd(),'package.json'));
+  vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{Notice:class{}}:uiRequire(id,require),console,Intl,Date});
+  const layout=(item:Item,canDelete=true)=>module.exports.cardMenuEntries(item,canDelete).map(e=>e.action==='status'?`${e.status}${e.checked?'*':''}`:e.action).join(' ');
+  const base:Item={path:'notes/T.md',title:'T',kind:'task',status:'todo',targetDate:'',start:null,end:null,due:null,projectPath:null,projectLabel:'',archived:false};
+  const statuses=(current:string)=>['todo','on_going','done','on_hold','cancelled'].map(s=>s===current?`${s}*`:s).join(' ');
+  assert.equal(layout(base),`open tab separator start separator ${statuses('todo')} separator delete`);
+  const running={...base,status:'on_going',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:null}]};
+  assert.equal(layout(running),`open tab separator pause finish separator ${statuses('on_going')} separator delete`);
+  const paused={...base,status:'on_going',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:dateTime('2026-11-09T09:30:00')!}]};
+  assert.equal(layout(paused),`open tab separator start finish separator ${statuses('on_going')} separator delete`);
+  assert.equal(layout({...base,status:'done'}),`open tab separator ${statuses('done')} separator delete`);
+  assert.equal(layout({...base,status:'cancelled'},false),`open tab separator ${statuses('cancelled')}`);
+});

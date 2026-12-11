@@ -20,6 +20,20 @@ export function kanbanTasks(items: Item[], day: string, tab: TaskTab): Item[] {
   if (tab === 'day') rows.push(...carryovers(items,day).filter(i => i.kind === 'task'),...completedTasks(items,day));
   return [...new Map(rows.map(i => [i.path,i])).values()];
 }
+type CardMenuAction = 'open' | 'tab' | 'start' | 'pause' | 'finish' | 'delete';
+export type CardMenuEntry = { action: CardMenuAction } | { action: 'status'; status: Status; checked: boolean } | { action: 'separator' };
+/** Right-click menu layout for a kanban card: open, work controls (unfinished tasks only), statuses, delete. */
+export function cardMenuEntries(item: Item, canDelete: boolean): CardMenuEntry[] {
+  const entries: CardMenuEntry[] = [{ action: 'open' }, { action: 'tab' }];
+  if (!['done','cancelled'].includes(item.status)) {
+    const running = isTaskRunning(item);
+    entries.push({ action: 'separator' }, { action: running ? 'pause' : 'start' });
+    if (running || item.status === 'on_going') entries.push({ action: 'finish' });
+  }
+  entries.push({ action: 'separator' }, ...Object.keys(STATUS).filter(isStatus).map(status => ({ action: 'status' as const, status, checked: item.status === status })));
+  if (canDelete) entries.push({ action: 'separator' }, { action: 'delete' });
+  return entries;
+}
 export function Kanban({ items, allItems = items, store, onSelect, onAddTask, onDelete }: { items: Item[]; allItems?: Item[]; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; onAddTask?: (status: Status) => void; onDelete?: (item: Item) => void }) {
   useLanguage();
   const [showOther,setShowOther] = useState(false), [over,setOver] = useState(''), [busy,setBusy] = useState<string | null>(null);
@@ -69,18 +83,20 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
   const openMenu = (e: TargetedMouseEvent<HTMLElement>, item: Item) => {
     if ((e.target as Element).closest('select,input,textarea')) return;
     e.preventDefault();e.stopPropagation();
-    const running=isTaskRunning(item), started=itemSessions(item).length > 0, menu=new Menu();
-    menu.addItem(entry=>entry.setTitle(t("詳細を開く")).setIcon('info').onClick(()=>onSelect(item.path)));
-    menu.addItem(entry=>entry.setTitle(t("新しいタブで開く")).setIcon('file-plus').onClick(()=>{ void store.open(item.path).catch((err: unknown)=>new Notice((err as Error).message)); }));
-    if (!['done','cancelled'].includes(item.status)) {
-      menu.addSeparator();
-      if (running) menu.addItem(entry=>entry.setTitle(t("作業を一時停止")).setIcon('pause').onClick(()=>void execute(item,'pause')));
-      else menu.addItem(entry=>entry.setTitle(started ? t("作業を再開") : t("作業を開始")).setIcon('play').onClick(()=>void execute(item,'start')));
-      if (running || item.status === 'on_going') menu.addItem(entry=>entry.setTitle(t("作業を終了して完了")).setIcon('square').onClick(()=>void execute(item,'finish')));
+    const started=itemSessions(item).length > 0, menu=new Menu();
+    const actions: Record<CardMenuAction, { title: string; icon: string; run: () => void; warning?: boolean }> = {
+      open: { title: t("詳細を開く"), icon: 'info', run: () => onSelect(item.path) },
+      tab: { title: t("新しいタブで開く"), icon: 'file-plus', run: () => { void store.open(item.path).catch((err: unknown)=>new Notice((err as Error).message)); } },
+      start: { title: started ? t("作業を再開") : t("作業を開始"), icon: 'play', run: () => void execute(item,'start') },
+      pause: { title: t("作業を一時停止"), icon: 'pause', run: () => void execute(item,'pause') },
+      finish: { title: t("作業を終了して完了"), icon: 'square', run: () => void execute(item,'finish') },
+      delete: { title: t("削除"), icon: 'trash-2', warning: true, run: () => onDelete?.(item) },
+    };
+    for (const entry of cardMenuEntries(item, !!onDelete)) {
+      if (entry.action === 'separator') menu.addSeparator();
+      else if (entry.action === 'status') { const {status,checked}=entry; menu.addItem(m=>m.setTitle(STATUS[status].label).setChecked(checked).onClick(()=>void move(item,status))); }
+      else { const action=actions[entry.action]; menu.addItem(m=>m.setTitle(action.title).setIcon(action.icon).setWarning(!!action.warning).onClick(action.run)); }
     }
-    menu.addSeparator();
-    for (const [value,state] of Object.entries(STATUS)) menu.addItem(entry=>entry.setTitle(state.label).setChecked(item.status === value).onClick(()=>{ if (isStatus(value)) void move(item,value); }));
-    if (onDelete) { menu.addSeparator(); menu.addItem(entry=>entry.setTitle(t("削除")).setIcon('trash-2').setWarning(true).onClick(()=>onDelete(item))); }
     menu.showAtMouseEvent(e);
   };
   const parentDragOver = (e: TargetedDragEvent<HTMLElement>, target: Item) => {
