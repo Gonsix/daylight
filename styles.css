@@ -211,6 +211,9 @@
 .daylight-kanban-column h3 span { margin-left: auto; color: var(--daylight-muted); font-size: 11px; }
 .daylight-kanban-card { display: flex; flex-direction: column; gap: 7px; padding: 10px; margin-bottom: 9px; border: 1px solid var(--daylight-border); border-radius: 6px; background: var(--daylight-surface); cursor: grab; }
 .daylight-kanban-card[aria-busy="true"] { opacity: .6; }
+.daylight-app .daylight-kanban-notes { display: block; width: 100%; height: auto; padding: 0; border: 0; box-shadow: none; background: transparent; color: var(--daylight-muted); font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }
+.daylight-kanban-notes > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.daylight-kanban-notes.is-expanded > span { display: block; -webkit-line-clamp: unset; }
 .daylight-app .daylight-kanban-title { padding: 0; border: 0; text-align: left; background: transparent; color: var(--daylight-text); white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
 .daylight-kanban-meta { color: var(--daylight-muted); font-size: 10px; overflow-wrap: anywhere; }
 .daylight-kanban-card select { width: 100%; background: var(--daylight-bg); color: var(--daylight-text); border: 1px solid var(--daylight-border); border-radius: 4px; font-size: 11px; }
