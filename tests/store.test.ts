@@ -42,12 +42,14 @@ async function fixture() {
   const template = new File('Daylight/Templates/Event.md');
   const templates = [template, new File('Daylight/Templates/Task.md'), new File('Daylight/Templates/Project.md')];
   const events = new Map<string, (...args: any[]) => void>();
+  const cachedReads: string[] = [];
   const app = {
     metadataCache: { on: (name: string, callback: (...args: any[]) => void) => { events.set('metadata:' + name, callback); return {}; }, getFileCache: (f: File) => ({ frontmatter: fm.get(f.path) }),
       getFirstLinkpathDest: (link: string) => files.find(f=>f.path.replace(/\.md$/,'')===link||f.basename===link)??null },
     vault: { configDir: '.obsidian', adapter: { read: async (_path: string) => '{}' }, on: (name: string, callback: (...args: any[]) => void) => { events.set('vault:' + name, callback); return {}; }, getMarkdownFiles: () => files,
       getAbstractFileByPath: (p: string): File | Folder | null | undefined => templates.find(f => f.path === p) ?? files.find(f => f.path === p) ?? (files.some(f => f.path.startsWith(p + '/')) ? new Folder(p, files) : null),
       read: async (f: File) => templates.includes(f) ? readFileSync('templates/'+f.path.split('/').at(-1),'utf8') : bodies.get(f.path) ?? '',
+      cachedRead: async (f: File) => { cachedReads.push(f.path); return bodies.get(f.path) ?? ''; },
       create: async (p:string,content:string) => {
         if (files.some(f=>f.path===p)) throw new Error('File already exists');
         const file=new File(p);files.push(file);bodies.set(p,content);
@@ -71,7 +73,7 @@ async function fixture() {
     },
   };
   const store = new module.exports.DaylightStore(app, { registerEvent() {}, register() {} });
-  return { store, fm, bodies, task, project, files, app, trashed, renames, templates, events };
+  return { store, fm, bodies, task, project, files, app, trashed, renames, templates, events, cachedReads };
 }
 test('frontmatter kinds, project resolution, scheduled tasks and scope', async () => {
   const {store, task, project}=await fixture();
@@ -106,6 +108,20 @@ test('external updates invalidate only relevant files and refresh changed link t
   events.get('vault:delete')!(project);
   events.get('metadata:resolved')!();
   assert.equal(store.items().find((i:any) => i.path === task.path).projectPath, null);
+});
+test('card note previews are read once per note and re-read only after that note changes', async () => {
+  const {store, task, project, bodies, events, cachedReads: reads} = await fixture();
+  store.markReady();
+  assert.equal(await store.cachedNotes(task.path), '- existing');
+  assert.equal(await store.cachedNotes(task.path), '- existing');
+  assert.deepEqual(reads, [task.path]);
+  events.get('metadata:changed')!(project);
+  await store.cachedNotes(task.path);
+  assert.deepEqual(reads, [task.path]);
+  bodies.set(task.path, bodies.get(task.path)!.replace('- existing', '- updated'));
+  events.get('vault:modify')!(task);
+  assert.equal(await store.cachedNotes(task.path), '- updated');
+  assert.deepEqual(reads, [task.path, task.path]);
 });
 test('status saves preserve unrelated properties and refuse stale edits', async () => {
   const {store,task,fm}=await fixture();

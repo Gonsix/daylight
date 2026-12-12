@@ -258,3 +258,38 @@ test('English dashboard and composers translate fixed labels and Japanese can be
     assert.ok(renderToStaticMarkup<any>(nodes[1]).includes('予定日（空欄で未定）'));
   } finally { i18n.setLanguage('ja'); }
 });
+
+test('card context menu offers work controls only for unfinished tasks and marks the current status',async()=>{
+  const result=await build({entryPoints:[path.resolve('src/Kanban.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','preact','preact/*']});
+  const module={exports:{} as {cardMenuEntries:(item:Item,canDelete:boolean)=>({action:string;status?:string;checked?:boolean})[]}},require=createRequire(path.join(process.cwd(),'package.json'));
+  vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{Notice:class{}}:uiRequire(id,require),console,Intl,Date});
+  const layout=(item:Item,canDelete=true)=>module.exports.cardMenuEntries(item,canDelete).map(e=>e.action==='status'?`${e.status}${e.checked?'*':''}`:e.action).join(' ');
+  const base:Item={path:'notes/T.md',title:'T',kind:'task',status:'todo',targetDate:'',start:null,end:null,due:null,projectPath:null,projectLabel:'',archived:false};
+  const statuses=(current:string)=>['todo','on_going','done','on_hold','cancelled'].map(s=>s===current?`${s}*`:s).join(' ');
+  assert.equal(layout(base),`open tab separator start separator ${statuses('todo')} separator delete`);
+  const running={...base,status:'on_going',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:null}]};
+  assert.equal(layout(running),`open tab separator pause finish separator ${statuses('on_going')} separator delete`);
+  const paused={...base,status:'on_going',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:dateTime('2026-11-09T09:30:00')!}]};
+  assert.equal(layout(paused),`open tab separator start finish separator ${statuses('on_going')} separator delete`);
+  assert.equal(layout({...base,status:'done'}),`open tab separator ${statuses('done')} separator delete`);
+  assert.equal(layout({...base,status:'cancelled'},false),`open tab separator ${statuses('cancelled')}`);
+});
+
+test('subtask rows detach outside card centres, re-parent on valid centres and cancel over their own parent',async()=>{
+  const result=await build({entryPoints:[path.resolve('src/Kanban.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','preact','preact/*']});
+  type Entry={action:string;status?:string;checked?:boolean};
+  const module={exports:{} as {cardMenuEntries:(item:Item,canDelete:boolean)=>Entry[];subtaskDrop:(items:Item[],child:Item,target:Item,fraction:number)=>string}},require=createRequire(path.join(process.cwd(),'package.json'));
+  vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{Notice:class{}}:uiRequire(id,require),console,Intl,Date});
+  const base:Item={path:'notes/P.md',title:'P',kind:'task',status:'todo',targetDate:'',start:null,end:null,due:null,projectPath:null,projectLabel:'',archived:false};
+  const child={...base,path:'notes/C.md',parentTaskPath:base.path};
+  const grandchild={...base,path:'notes/G.md',parentTaskPath:child.path};
+  const other={...base,path:'notes/X.md'};
+  const items=[base,child,grandchild,other];
+  const drop=(target:Item,fraction:number)=>module.exports.subtaskDrop(items,child,target,fraction);
+  assert.equal(drop(base,0.5),'none');assert.equal(drop(base,0.1),'none');assert.equal(drop(child,0.5),'none');
+  assert.equal(drop(other,0.5),'reparent');
+  assert.equal(drop(other,0.1),'detach');assert.equal(drop(other,0.9),'detach');
+  assert.equal(drop(grandchild,0.5),'detach');
+  const actions=(item:Item)=>module.exports.cardMenuEntries(item,true).map(e=>e.action);
+  assert.ok(actions(child).includes('detach'));assert.ok(!actions(base).includes('detach'));
+});

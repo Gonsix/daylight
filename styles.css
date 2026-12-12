@@ -216,6 +216,9 @@
 .daylight-kanban-column h3 span { margin-left: auto; color: var(--daylight-muted); font-size: 11px; }
 .daylight-kanban-card { display: flex; flex-direction: column; gap: 7px; padding: 10px; margin-bottom: 9px; border: 1px solid var(--daylight-border); border-radius: 6px; background: var(--daylight-surface); cursor: grab; }
 .daylight-kanban-card[aria-busy="true"] { opacity: .6; }
+.daylight-app .daylight-kanban-notes { display: block; width: 100%; height: auto; padding: 0; border: 0; box-shadow: none; background: transparent; color: var(--daylight-muted); font-size: 11px; line-height: 1.5; text-align: left; cursor: pointer; }
+.daylight-kanban-notes > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.daylight-kanban-notes.is-expanded > span { display: block; -webkit-line-clamp: unset; }
 .daylight-app .daylight-kanban-title { padding: 0; border: 0; text-align: left; background: transparent; color: var(--daylight-text); white-space: normal; overflow-wrap: anywhere; font-size: 12px; }
 .daylight-kanban-meta { color: var(--daylight-muted); font-size: 10px; overflow-wrap: anywhere; }
 .daylight-kanban-card select { width: 100%; background: var(--daylight-bg); color: var(--daylight-text); border: 1px solid var(--daylight-border); border-radius: 4px; font-size: 11px; }
@@ -282,11 +285,12 @@
 .daylight-work-arrow { margin-inline: 3px; opacity: .7; }
 
 .daylight-kanban-card.is-parent-target, .daylight-app .daylight-child-row.is-parent-target { outline: 2px solid #a371f7; outline-offset: -1px; }
-.daylight-parent-drop-hint { font-size: 10px; color: #a371f7; }
+.daylight-parent-drop-hint, .daylight-kanban-detach-hint { font-size: 10px; color: #a371f7; }
+.daylight-kanban-detach-hint { margin: 0 0 8px; }
 .daylight-child-tasks { align-self: stretch; min-width: 0; padding-top: 6px; border-top: 1px solid var(--daylight-border); text-align: left; }
 .daylight-app .daylight-child-toggle { display: flex; align-items: center; width: 100%; padding: 3px 0 7px; color: var(--daylight-muted); background: transparent; border: 0; text-align: left; font-size: 11px; }
 .daylight-child-toggle > span { margin-left: auto; }
-.daylight-app .daylight-child-row { display: flex; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; padding: 5px 0 5px 16px; background: transparent; border: 0; color: var(--daylight-muted); text-align: left; }
+.daylight-app .daylight-child-row { display: flex; align-items: center; justify-content: flex-start; gap: 7px; width: 100%; padding: 5px 0 5px 16px; background: transparent; border: 0; color: var(--daylight-muted); text-align: left; cursor: grab; }
 .daylight-child-status { flex: 0 0 12px; display: grid; place-items: center; width: 12px; height: 12px; border: 1.5px solid var(--daylight-child-state); border-radius: 50%; color: var(--daylight-child-state); font-size: 8px; line-height: 1; }
 .daylight-child-title { display: block; flex: 1; min-width: 0; text-align: left; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; }
 .daylight-parent-picker { display: flex; flex-direction: column; gap: 5px; color: var(--daylight-muted); font-size: 11px; }
