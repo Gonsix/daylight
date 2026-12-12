@@ -224,7 +224,7 @@ test('English dashboard and composers translate fixed labels and Japanese can be
   });
   const get = (name:string) => modules.find(module=>module[name])[name];
   const store = {subscribe:()=>()=>{},snapshot:()=>1,items:()=>[],defaultReminderMinutes:10,language:'en'};
-  const eventProps = { store, seed: { title: '', start: '', end: '', status: 'todo', projectPath: '', memo: '' }, close: () => {} };
+  const eventProps = { store, seed: { title: '', start: '2026-11-13T09:00', end: '2026-11-13T10:00', status: 'todo', projectPath: '', memo: '' }, close: () => {} };
   const row:Item = {path:'T.md',title:'Example',kind:'task',status:'todo',targetDate:'',start:null,end:null,due:null,projectPath:null,projectLabel:'',archived:false};
   i18n.setLanguage('en');
   try {
@@ -243,13 +243,19 @@ test('English dashboard and composers translate fixed labels and Japanese can be
     assert.ok(renderToStaticMarkup<any>(nodes[5]).includes('Title'));
     const reminderForm = renderToStaticMarkup<any>(nodes[3]);
     assert.match(reminderForm, /role="switch" checked/);
-    assert.match(reminderForm.match(/<input[^>]*daylight-reminder-offset[^>]*>/)?.[0] ?? '', /value="10"/);
+    assert.match(reminderForm.match(/<input[^>]*daylight-reminder-offset[^>]*>/)?.[0] ?? '', /value="2026-11-13T08:50"/);
+    assert.match(reminderForm, /10 min before/);
     assert.match(reminderForm.match(/<button[^>]*daylight-reminder-remove[^>]*>/)?.[0] ?? '', /aria-label="Remove reminder 1"/);
     const paused = renderToStaticMarkup<any>(React.createElement(get('EventForm'), {
       ...eventProps, seed: { ...eventProps.seed, remindersEnabled: false, reminderMinutes: [30, 10] },
     }));
     assert.match(paused, /role="switch"/);
     assert.doesNotMatch(paused, /daylight-reminder-(offset|remove|add)/);
+    const multiple = renderToStaticMarkup<any>(React.createElement(get('EventForm'), {
+      ...eventProps, seed: { ...eventProps.seed, reminderMinutes: [4461, 2] },
+    }));
+    assert.match(multiple, /3d 2h 21 min before/);
+    assert.match(multiple, />2 min before</);
     for (const language of ['zh-CN', 'ko', 'zh-TW', 'es', 'de', 'fr', 'pt-BR'] as const) {
       store.language = language;
       i18n.setLanguage(language);

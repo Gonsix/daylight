@@ -188,10 +188,10 @@
 .daylight-reminder-switch input:checked + .daylight-reminder-track::before { transform: translateX(14px); background: var(--text-on-accent); }
 .daylight-reminder-switch input:focus-visible + .daylight-reminder-track { outline: 2px solid var(--interactive-accent); outline-offset: 3px; }
 .daylight-reminder-list { margin-top: 4px; padding: 0 8px; border: 1px solid var(--daylight-border); border-radius: 8px; }
-.daylight-reminder-row { display: flex; align-items: center; gap: 6px; min-height: 46px; padding: 4px 0 4px 4px; }
+.daylight-reminder-row { display: grid; grid-template-columns: minmax(0, 13rem) auto 36px; justify-content: start; align-items: center; gap: 8px; min-height: 46px; padding: 4px 0 4px 4px; }
 .daylight-reminder-row + .daylight-reminder-row, .daylight-reminder-row + .daylight-reminder-add { border-top: 1px solid var(--daylight-border); }
-.daylight-reminder-time { display: flex; align-items: center; gap: 9px; min-width: 0; color: var(--daylight-muted); font-size: 12px; }
-.daylight-app .daylight-reminder-time input { width: 5em; min-width: 3em; height: 32px; padding: 5px 8px; border: 1px solid var(--daylight-border); border-radius: 6px; box-shadow: none; background: var(--daylight-bg); color: var(--daylight-text); font-variant-numeric: tabular-nums; }
+.daylight-reminder-lead { color: var(--daylight-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.daylight-app input.daylight-reminder-offset { width: 100%; min-width: 0; height: 35px; padding: 7px 9px; border: 1px solid var(--daylight-border); border-radius: 6px; box-shadow: none; background: var(--daylight-bg); color: var(--daylight-text); font-size: 12px; font-variant-numeric: tabular-nums; }
 .daylight-app button.daylight-reminder-remove, .daylight-app button.daylight-reminder-add { display: flex; align-items: center; justify-content: center; gap: 7px; height: 36px; padding: 0 8px; border: 0; border-radius: 5px; box-shadow: none; background: transparent; }
 .daylight-app button.daylight-reminder-remove { flex: 0 0 36px; color: var(--text-error, #e11d48); }
 .daylight-app button.daylight-reminder-remove:hover { background: color-mix(in srgb, var(--text-error, #e11d48) 12%, transparent); }
@@ -202,7 +202,7 @@
 .daylight-app :is(.daylight-reminder-add, .daylight-reminder-remove) svg { width: 16px; height: 16px; }
 @media (pointer: coarse) {
   .daylight-reminder-switch, .daylight-app button.daylight-reminder-remove { height: 44px; }
-  .daylight-app button.daylight-reminder-remove { flex-basis: 44px; }
+  .daylight-reminder-row { grid-template-columns: minmax(0, 13rem) auto 44px; }
   .daylight-app button.daylight-reminder-add { min-height: 44px; }
 }
 .daylight-form-actions { display: flex; gap: 9px; justify-content: flex-end; margin-top: 8px; }
