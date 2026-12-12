@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.2
+
+- Set event reminders with a date and time picker and see how far ahead of the event each reminder will fire.
+
 ## 0.5.1
 
 - Choose from six reminder tones, including the original sound, and set the playback volume from 0 to 100%.
