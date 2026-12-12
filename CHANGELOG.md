@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.9
+
+- Add event reminders with a configurable default and multiple reminder times per event.
+- Show reminders in every open Obsidian window for the vault, with an optional Daylight chime and a test button. On macOS, Daylight also sends one system notification per reminder.
+- Show task notes on Kanban cards and add a card context menu.
+- Allow detaching subtasks from their parent.
+
 ## 0.4.8
 
 - Allow opening multiple Daylight dashboards across tabs and pop-out windows, with independent per-view state.
