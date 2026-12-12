@@ -11,7 +11,7 @@ import { DAYLIGHT_ICON, DAYLIGHT_ICON_SVG } from './icon';
 import { DEFAULT_ROOT, storageRoot } from './storage';
 import { DEFAULT_REMINDER_MINUTES, isReminderMinute, parseReminderMinute } from './event';
 import { startEventReminders } from './reminders';
-import { ReminderSound } from './reminder-sound';
+import { isReminderTone, REMINDER_TONES, ReminderSound, type ReminderTone } from './reminder-sound';
 
 const timerHost = window;
 
@@ -19,14 +19,17 @@ const VIEW_TYPE = 'daylight';
 interface DaylightSettings {
   openOnStartup: boolean; rootFolder: string; sortOrderGap: number; language: Language;
   defaultReminderMinutes: number; reminderSound: boolean;
+  reminderTone: ReminderTone; reminderVolume: number;
 }
 const DEFAULT_SETTINGS: DaylightSettings = {
   openOnStartup: false, rootFolder: DEFAULT_ROOT, sortOrderGap: 10000, language: DEFAULT_LANGUAGE,
   defaultReminderMinutes: DEFAULT_REMINDER_MINUTES, reminderSound: true,
+  reminderTone: 'original', reminderVolume: 100,
 };
 
 class DaylightSettingTab extends PluginSettingTab {
   constructor(private dashboard: DaylightPlugin) { super(dashboard.app, dashboard); }
+  private soundPreferenceSave = Promise.resolve();
   getSettingDefinitions() {
     return [
       { name: translate(this.dashboard.settings.language, 'language'), desc: '', render: (setting: Setting) => this.renderLanguage(setting) },
@@ -35,6 +38,8 @@ class DaylightSettingTab extends PluginSettingTab {
       { name: t("起動時にDaylightを開く"), desc: t("Obsidianの起動後、専用タブをホーム画面として表示します。開いているノートは保持します。HearthやHomepageの起動時表示はオフにしてください。"), render: (setting: Setting) => this.renderStartup(setting) },
       { name: t("既定のリマインダー"), desc: t("予定の開始何分前に通知するかを設定します。0は開始時刻です。"), render: (setting: Setting) => this.renderReminderMinutes(setting) },
       { name: t("リマインダーの通知"), desc: '', render: (setting: Setting) => this.renderReminderNotification(setting) },
+      { name: t("通知音の種類"), desc: '', render: (setting: Setting) => this.renderReminderTone(setting) },
+      { name: t("通知音の音量"), desc: '', render: (setting: Setting) => this.renderReminderVolume(setting) },
     ];
   }
   // Obsidian versions before 1.13 still need the imperative renderer.
@@ -147,6 +152,38 @@ class DaylightSettingTab extends PluginSettingTab {
       void this.dashboard.showEventReminder(t("リマインダーのテスト"), Date.now(), true);
     }));
   }
+  private renderReminderTone(setting: Setting) {
+    setting.addDropdown(dropdown => {
+      dropdown.selectEl.setAttribute('aria-label', t("通知音の種類"));
+      for (const [tone, preset] of Object.entries(REMINDER_TONES)) dropdown.addOption(tone, t(preset.label));
+      dropdown.setValue(this.dashboard.settings.reminderTone).onChange(value => {
+        if (isReminderTone(value)) this.saveSoundPreference('reminderTone', value, previous => dropdown.setValue(previous));
+      });
+    });
+  }
+  private renderReminderVolume(setting: Setting) {
+    setting.addSlider(slider => {
+      slider.sliderEl.setAttribute('aria-label', t("通知音の音量"));
+      slider.setLimits(0, 100, 1).setValue(this.dashboard.settings.reminderVolume);
+      slider.sliderEl.addEventListener('change', () => {
+        this.saveSoundPreference('reminderVolume', slider.getValue(), previous => slider.setValue(previous));
+      });
+    });
+  }
+  private saveSoundPreference<K extends 'reminderTone' | 'reminderVolume'>(
+    key: K, value: DaylightSettings[K], restore: (previous: DaylightSettings[K]) => void,
+  ) {
+    this.soundPreferenceSave = this.soundPreferenceSave.then(async () => {
+      const previous = this.dashboard.settings[key];
+      this.dashboard.settings[key] = value;
+      try { await this.dashboard.saveSettings(); }
+      catch {
+        this.dashboard.settings[key] = previous;
+        restore(previous);
+        new Notice(t("設定を保存できませんでした。"));
+      }
+    });
+  }
 }
 class Boundary extends React.Component<{ children: React.ReactNode }, { error: boolean }> {
   state = { error: false };
@@ -194,6 +231,9 @@ export default class DaylightPlugin extends Plugin {
       language: parseLanguage(saved.language),
       defaultReminderMinutes: isReminderMinute(saved.defaultReminderMinutes) ? saved.defaultReminderMinutes : DEFAULT_SETTINGS.defaultReminderMinutes,
       reminderSound: typeof saved.reminderSound === 'boolean' ? saved.reminderSound : DEFAULT_SETTINGS.reminderSound,
+      reminderTone: isReminderTone(saved.reminderTone) ? saved.reminderTone : DEFAULT_SETTINGS.reminderTone,
+      reminderVolume: typeof saved.reminderVolume === 'number' && Number.isInteger(saved.reminderVolume) && saved.reminderVolume >= 0 && saved.reminderVolume <= 100
+        ? saved.reminderVolume : DEFAULT_SETTINGS.reminderVolume,
     };
     if (saved && Object.hasOwn(saved,'enableKanban')) await this.saveData(this.settings);
     setLanguage(this.settings.language);
@@ -336,7 +376,9 @@ export default class DaylightPlugin extends Plugin {
       host.appendChild(containerEl);
     }
 
-    if (this.settings.reminderSound) this.reminderAudio.play(timerHost.activeWindow ?? timerHost);
+    if (this.settings.reminderSound) {
+      this.reminderAudio.play(timerHost.activeWindow ?? timerHost, this.settings.reminderTone, this.settings.reminderVolume);
+    }
     if (!Platform.isMacOS) return;
     const SystemNotification = timerHost.Notification;
     try {

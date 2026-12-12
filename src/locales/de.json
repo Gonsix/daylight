@@ -1,4 +1,12 @@
 {
+  "通知音の種類": "Mitteilungston",
+  "通知音の音量": "Mitteilungslautstärke",
+  "オリジナル": "Original",
+  "ベル": "Glocke",
+  "パルス": "Impuls",
+  "ダブルタップ": "Doppelschlag",
+  "上昇音": "Aufsteigend",
+  "下降音": "Absteigend",
   "リマインダー": "Erinnerungen",
   "リマインダー{0}の開始何分前": "Minuten vor Beginn für Erinnerung {0}",
   "分前": "Min. vorher",

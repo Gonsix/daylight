@@ -30,6 +30,7 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
   const require=createRequire(path.join(process.cwd(),'package.json'));const module={exports:{} as any};
   const systemNotifications: { title: string; options: NotificationOptions }[] = [];
   const reminderTones: number[] = [];
+  const reminderPeaks: number[] = [];
   class AudioContext {
     state = 'running';
     currentTime = 0;
@@ -44,7 +45,7 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
     }
     createGain() {
       return {
-        gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        gain: { setValueAtTime() {}, linearRampToValueAtTime: (peak: number) => reminderPeaks.push(peak), exponentialRampToValueAtTime() {} },
         connect() {},
       };
     }
@@ -86,11 +87,11 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
     return text.join('');
   };
   vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,window:win,createFragment,console:{...console,error:(...args:any[])=>registrations.errors.push(args)},Intl,Date,setTimeout,clearTimeout,
-    require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder,Platform:{isMacOS:macOS},requireApiVersion:()=>modernSettings,addIcon:()=>{},Plugin,PluginSettingTab:class { update(){registrations.settingsUpdated=(registrations.settingsUpdated??0)+1;} containerEl:any; constructor(..._args:any[]){} },Setting:class { setName(name:string){(registrations.settingNames??=[]).push(name);return this;} setDesc(){return this;} addText(){return this;} addButton(){return this;} addToggle(){return this;} addDropdown(callback:any){const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;} },Notice,Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
+    require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder,Platform:{isMacOS:macOS},requireApiVersion:()=>modernSettings,addIcon:()=>{},Plugin,PluginSettingTab:class { update(){registrations.settingsUpdated=(registrations.settingsUpdated??0)+1;} containerEl:any; constructor(..._args:any[]){} },Setting:class { private name = ''; setName(name:string){this.name=name;(registrations.settingNames??=[]).push(name);return this;} setDesc(){return this;} addText(){return this;} addButton(){return this;} addToggle(){return this;} addSlider(){return this;} addDropdown(callback:any){if(this.name===i18n.t("通知音の種類"))return this;const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;} },Notice,Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
   const plugin=new module.exports.default();
   plugin.app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{on:()=>({}),iterateAllLeaves:(callback:any)=>{for(const container of registrations.windowContainers??[])callback({getContainer:()=>container});},onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:(arg?:any)=>{registrations.leafArgs.push(arg);const leaf:any={setViewState:async(state:any)=>{registrations.opened=state;registrations.openedLeaves.push({leaf,state});}};return leaf;},revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;registrations.revealedLeaves.push(leaf);}}};
   await plugin.onload();
-  return { plugin, registrations, storageFiles, win, systemNotifications, makeDocument, reminderTones };
+  return { plugin, registrations, storageFiles, win, systemNotifications, makeDocument, reminderTones, reminderPeaks };
 }
 
 test('plugin loads and registers independent view, command and date-aware Markdown embeds', async () => {
@@ -219,6 +220,20 @@ test('the reminder sound works with OS notifications denied and follows the soun
   assert.equal(reminderTones.length, 1);
   assert.equal(registrations.notices.length, 2);
   assert.equal(systemNotifications.length, 0);
+});
+
+test('reminder tone and volume apply to playback and zero volume stays silent', async () => {
+  const { plugin, reminderTones, reminderPeaks } = await loadPlugin({ reminderTone: 'double', reminderVolume: 50 });
+  await plugin.showEventReminder('Preview', Date.now(), true);
+  assert.deepEqual(reminderTones, [0, 0.16]);
+  assert.deepEqual(reminderPeaks, [0.09, 0.09]);
+  plugin.settings.reminderVolume = 0;
+  await plugin.showEventReminder('Scheduled reminder', Date.now());
+  assert.equal(reminderTones.length, 2);
+
+  const invalid = await loadPlugin({ reminderTone: 'unknown', reminderVolume: 101 });
+  assert.equal(invalid.plugin.settings.reminderTone, 'original');
+  assert.equal(invalid.plugin.settings.reminderVolume, 100);
 });
 
 test('obsolete kanban preference is discarded while startup and storage settings are preserved',async()=>{

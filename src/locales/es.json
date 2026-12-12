@@ -1,4 +1,12 @@
 {
+  "通知音の種類": "Tono de notificación",
+  "通知音の音量": "Volumen de notificación",
+  "オリジナル": "Original",
+  "ベル": "Campana",
+  "パルス": "Pulso",
+  "ダブルタップ": "Doble toque",
+  "上昇音": "Ascendente",
+  "下降音": "Descendente",
   "リマインダー": "Recordatorios",
   "リマインダー{0}の開始何分前": "Minutos antes del inicio para el recordatorio {0}",
   "分前": "min antes",
