@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+
+- Choose from six reminder tones, including the original sound, and set the playback volume from 0 to 100%.
+- Move each reminder’s trash button next to its time field.
+
 ## 0.5.0
 
 - Simplify the event reminder editor with a single on/off switch and a visible default reminder time.
