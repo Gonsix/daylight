@@ -1,6 +1,6 @@
 import type { TargetedMouseEvent, TargetedDragEvent } from 'preact';
 import { t, useLanguage } from './i18n';
-import React, { useMemo, useRef, useState } from 'preact/compat';
+import React, { useEffect, useMemo, useRef, useState } from 'preact/compat';
 import { Menu, Notice, Platform } from 'obsidian';
 import { childTasks, canParent } from './hierarchy';
 import { isTaskRunning, workDuration } from './execution';
@@ -13,6 +13,17 @@ const kanbanColor = (status:string) => status === 'todo' ? '#3fb950' : status ==
 function CompletedIcon() {
   useLanguage();
   return <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" strokeWidth="2" /><path d="m8 12 3 3 6-6" strokeWidth="2.8" /></svg>;
+}
+
+function CardNotes({ store, path, revision }: { store: DaylightStore; path: string; revision?: number }) {
+  const [text,setText] = useState(''), [expanded,setExpanded] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    store.cachedNotes(path).then(value => { if (alive) setText(value); }).catch(() => { if (alive) setText(''); });
+    return () => { alive = false; };
+  }, [store, path, revision]);
+  if (!text) return null;
+  return <button type="button" className={`daylight-kanban-notes${expanded ? ' is-expanded' : ''}`} aria-expanded={expanded} onClick={() => setExpanded(v => !v)}><span>{text}</span></button>;
 }
 
 export function kanbanTasks(items: Item[], day: string, tab: TaskTab): Item[] {
@@ -43,7 +54,7 @@ export function subtaskDrop(items: Item[], child: Item, target: Item, fraction: 
   if (target.path === child.path || target.path === child.parentTaskPath) return 'none';
   return fraction >= 0.25 && fraction <= 0.75 && canParent(items,child.path,target.path) ? 'reparent' : 'detach';
 }
-export function Kanban({ items, allItems = items, store, onSelect, onAddTask, onDelete }: { items: Item[]; allItems?: Item[]; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; onAddTask?: (status: Status) => void; onDelete?: (item: Item) => void }) {
+export function Kanban({ items, allItems = items, store, onSelect, onAddTask, onDelete, revision }: { items: Item[]; allItems?: Item[]; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; onAddTask?: (status: Status) => void; onDelete?: (item: Item) => void; revision?: number }) {
   useLanguage();
   const [showOther,setShowOther] = useState(false), [over,setOver] = useState(''), [busy,setBusy] = useState<string | null>(null);
   const [menu,setMenu] = useState<string | null>(null), [query,setQuery] = useState('');
@@ -197,6 +208,7 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
               <button className="daylight-kanban-menu-button" type="button" aria-label={t("{0}の操作", item.title)} aria-expanded={menu === item.path} onClick={() => setMenu(menu === item.path ? null : item.path)}>⋯</button>
             </div>
             <button className="daylight-kanban-title" onClick={e => onSelect(item.path,e)}>{item.title}</button>
+            <CardNotes store={store} path={item.path} revision={revision} />
             {showWorkTimes && <span className="daylight-kanban-work-times" title={workTitle}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>
               {displayStart != null ? <time dateTime={localTimestamp(displayStart)} aria-label={t("作業開始")}>{timeLabel(displayStart)}</time> : <span aria-label={t("作業開始未設定")}>--:--</span>}

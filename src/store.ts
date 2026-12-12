@@ -23,6 +23,7 @@ export class DaylightStore {
   private overrides = new Map<string, { status: string; previous: string }>();
   private cache: Item[] | null = null;
   private itemCache = new Map<string, Item | null>();
+  private notesCache = new Map<string, Promise<string>>();
   private orderOverrides = new Map<string, { value: number; previous: unknown }>();
   private workOverrides = new Map<string, { sessions: WorkSession[]; taskStart: number | null; taskEnd: number | null; valueKey: string; previousKey: string }>();
   private ready = false;
@@ -37,7 +38,7 @@ export class DaylightStore {
       for (const fn of this.listeners) fn();
     };
     const update = (path?: string) => {
-      if (path) this.itemCache.delete(path); else this.itemCache.clear();
+      if (path) { this.itemCache.delete(path); this.notesCache.delete(path); } else { this.itemCache.clear(); this.notesCache.clear(); }
       this.cache = null;
       notify();
     };
@@ -52,12 +53,12 @@ export class DaylightStore {
       if (file instanceof TFolder) {
         const affects = (path: string) => path === this.storage.root || this.storage.root.startsWith(path + '/') || relevant(path + '/');
         if (!affects(file.path) && !(oldPath && affects(oldPath))) return;
-        this.itemCache.clear(); schedule(); return;
+        this.itemCache.clear(); this.notesCache.clear(); schedule(); return;
       }
       if (!(file instanceof TFile)) return;
       if (!relevant(file.path) && !(oldPath && relevant(oldPath))) return;
-      this.itemCache.delete(file.path);
-      if (oldPath) this.itemCache.delete(oldPath);
+      this.itemCache.delete(file.path); this.notesCache.delete(file.path);
+      if (oldPath) { this.itemCache.delete(oldPath); this.notesCache.delete(oldPath); }
       schedule();
     };
     // Link resolution may change when another file is renamed or created.
@@ -335,6 +336,16 @@ export class DaylightStore {
     });
   }
   async notes(path: string) { return notesText(await this.app.vault.read(this.file(path))); }
+  /** Notes for read-only previews; cached per note and dropped by the same per-path invalidation as items. */
+  cachedNotes(path: string): Promise<string> {
+    let notes = this.notesCache.get(path);
+    if (!notes) {
+      notes = this.app.vault.cachedRead(this.file(path)).then(notesText);
+      notes.catch(() => { if (this.notesCache.get(path) === notes) this.notesCache.delete(path); });
+      this.notesCache.set(path, notes);
+    }
+    return notes;
+  }
   private deletionKind(content: string): 'task' | 'project' {
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
     const parsed: unknown = match ? parseYaml(match[1]) : null;
