@@ -32,6 +32,7 @@ export function rangeDateTimes(day: string, range: TimeRange) {
 export interface EventInput {
   title: string; start: string; end: string; status: string; projectPath: string; memo: string;
   reminderMinutes?: number[];
+  remindersEnabled?: boolean;
 }
 export const MINUTE_MS = 60_000;
 export const DEFAULT_REMINDER_MINUTES = 10;
@@ -83,6 +84,8 @@ export function updateEventDocument(content: string, input: EventInput, project:
   fm.status = checked.status; fm.target_date = checked.start.slice(0, 10);
   fm.schedule_start = checked.start; fm.schedule_end = checked.end; fm.project = project;
   fm.reminder_minutes = checked.reminderMinutes ?? null;
+  if (input.remindersEnabled === false) fm.reminders_enabled = false;
+  else if (input.remindersEnabled === true) delete fm.reminders_enabled;
   const header = yaml.stringify(fm).trimEnd().replace(/\r?\n/g, newline);
   const updated = `---${newline}${header}${newline}---${newline}${body}`;
   return input.memo.trim() ? appendMemo(updated, input.memo, stamp) : updated;
@@ -105,6 +108,8 @@ export function renderEvent(template: string, input: EventInput, projectLink: st
   fm.target_date = value.start.slice(0, 10);
   fm.schedule_start = value.start; fm.schedule_end = value.end;
   fm.reminder_minutes = value.reminderMinutes ?? null;
+  if (input.remindersEnabled === false) fm.reminders_enabled = false;
+  else if (input.remindersEnabled === true) delete fm.reminders_enabled;
   fm.project = projectLink || null;
   const body = expanded.slice(match[0].length);
   let content = `---\n${yaml.stringify(fm).trimEnd()}\n---\n${body}`;

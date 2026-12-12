@@ -16,6 +16,12 @@ test('events round-trip distinct reminder offsets, the default, and an explicit 
   assert.deepEqual(savedOffsets(updateEventDocument(created, { ...input, reminderMinutes: [] }, null, yaml, '')), []);
   assert.equal(savedOffsets(updateEventDocument(created, input, null, yaml, '')), undefined);
   assert.equal(savedOffsets(template), undefined);
+  const paused = updateEventDocument(created, { ...input, remindersEnabled: false, reminderMinutes: [60, 10] }, null, yaml, '');
+  assert.equal(JSON.parse(paused.split('\n')[1]).reminders_enabled, false);
+  assert.deepEqual(savedOffsets(paused), [60, 10]);
+  const resumed = updateEventDocument(paused, { ...input, remindersEnabled: true, reminderMinutes: [60, 10] }, null, yaml, '');
+  assert.equal(JSON.parse(resumed.split('\n')[1]).reminders_enabled, undefined);
+  assert.deepEqual(savedOffsets(resumed), [60, 10]);
   for (const minutes of [-1, 1.5, NaN, Infinity]) {
     assert.throws(() => validateEvent({ ...input, reminderMinutes: [minutes] }));
   }

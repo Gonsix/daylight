@@ -19,6 +19,7 @@ test('event reminders follow the default and per-event offsets, without duplicat
     { ...event, reminderMinutes: [10, 5, 0] },
     inherited,
     { ...event, path: 'Off.md', reminderMinutes: [] },
+    { ...event, path: 'Paused.md', remindersEnabled: false, reminderMinutes: [10] },
     { ...event, path: 'Cancelled.md', status: 'cancelled' },
     { ...event, path: 'Old.md', start: now },
   ];

@@ -1,27 +1,47 @@
 import { subscribeLanguage, t, useLanguage } from './i18n';
-import React, { useRef, useState } from 'preact/compat';
+import React, { useLayoutEffect, useRef, useState } from 'preact/compat';
 import { createRoot } from 'preact/compat/client';
 type Root = ReturnType<typeof createRoot>;
-import { Modal, Notice } from 'obsidian';
+import { Modal, Notice, setIcon } from 'obsidian';
 import { DaylightStore } from './store';
-import { EventInput, EventSnapshot, KEEP_PROJECT, parseReminderMinute, validateEvent } from './event';
+import { EventInput, EventSnapshot, KEEP_PROJECT, isReminderMinute, parseReminderMinute, validateEvent } from './event';
 import { dateTime, isActive, isStatus, STATUS } from './model';
 import { submitOnCommandEnter } from './shortcuts';
+
+function trashIcon(element: HTMLSpanElement | null) {
+  if (element) setIcon(element, 'trash-2');
+}
+
+function plusIcon(element: HTMLSpanElement | null) {
+  if (element) setIcon(element, 'plus');
+}
 
 export function EventForm({ store, seed, close, snapshot }: { store: DaylightStore; seed: EventInput; close: () => void; snapshot?: EventSnapshot }) {
   useLanguage();
   const [input, setInput] = useState(seed), [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [reminders, setReminders] = useState(seed.reminderMinutes?.map(String));
+  const [remindersEnabled, setRemindersEnabled] = useState(seed.remindersEnabled !== false && seed.reminderMinutes?.length !== 0);
+  const [reminders, setReminders] = useState(seed.reminderMinutes?.length ? seed.reminderMinutes.map(String) : undefined);
+  const reminderRows = reminders ?? [String(store.defaultReminderMinutes)];
+  const reminderSection = useRef<HTMLFieldSetElement>(null);
+  const pendingReminderFocus = useRef<number | 'switch' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const saving = useRef(false);
   const projects = store.items().filter(i => i.kind === 'project' && ((!i.archived && isActive(i)) || i.path === seed.projectPath));
-  const set = (key: Exclude<keyof EventInput, 'reminderMinutes'>, value: string) => { setInput(prev => ({ ...prev, [key]: value })); setError(''); };
+  const set = (key: Exclude<keyof EventInput, 'reminderMinutes' | 'remindersEnabled'>, value: string) => { setInput(prev => ({ ...prev, [key]: value })); setError(''); };
   const changeReminders = (values: string[] | undefined) => { setReminders(values); setError(''); };
+  useLayoutEffect(() => {
+    const target = pendingReminderFocus.current;
+    if (target === null) return;
+    pendingReminderFocus.current = null;
+    if (target === 'switch') reminderSection.current?.querySelector<HTMLInputElement>('[role="switch"]')?.focus();
+    else reminderSection.current?.querySelectorAll<HTMLInputElement>('.daylight-reminder-offset')[target]?.focus();
+  }, [reminderRows.length, remindersEnabled]);
   const start = dateTime(input.start), end = dateTime(input.end);
   const rangeError = start !== null && end !== null && end <= start ? t("終了日時は開始日時より後にしてください。") : '';
   return <form className="daylight-app daylight-composer" onKeyDownCapture={e=>submitOnCommandEnter(e,saving.current||confirmDelete)} onSubmit={e => { void (async () => {
     e.preventDefault(); if (saving.current||confirmDelete) return;
-    const changed = { ...input, reminderMinutes: reminders?.map(parseReminderMinute) };
+    const minutes = reminders?.map(parseReminderMinute);
+    const changed = { ...input, remindersEnabled, reminderMinutes: remindersEnabled ? minutes : minutes?.filter(isReminderMinute) };
     try { validateEvent(changed); } catch (e) { setError((e as Error).message); return; }
     saving.current = true; setBusy(true); setError('');
     try {
@@ -46,25 +66,37 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
         {!isStatus(input.status) && <option value={input.status}>{input.status || t("未設定")}</option>}
         {Object.entries(STATUS).map(([value,state]) => <option key={value} value={value}>{state.label}</option>)}</select></label>
     </div>
-    <fieldset className="daylight-reminder-fields">
-      <legend>{t("リマインダー")}</legend>
-      <label className="daylight-reminder-default">
-        <input type="checkbox" checked={reminders === undefined} onChange={e => changeReminders(e.currentTarget.checked ? undefined : [String(store.defaultReminderMinutes)])} />
-        {t("既定の時間を使う（{0}分前）", store.defaultReminderMinutes)}
+    <fieldset className="daylight-reminder-fields" ref={reminderSection}>
+      <label className="daylight-reminder-header">
+        <span>{t("リマインダー")}</span>
+        <span className="daylight-reminder-switch">
+          <input type="checkbox" role="switch" checked={remindersEnabled} onChange={e => {
+            setRemindersEnabled(e.currentTarget.checked);
+            setError('');
+          }} />
+          <span className="daylight-reminder-track" aria-hidden="true" />
+        </span>
       </label>
-      {reminders && <>
-        {reminders.map((value, index) => <div className="daylight-reminder-row" key={index}>
-          <label>
-            <input type="number" min={0} step={1} inputMode="numeric" required value={value} aria-label={t("リマインダー{0}の開始何分前", index + 1)}
-              onInput={e => changeReminders(reminders.map((minute, i) => i === index ? e.currentTarget.value : minute))} />
+      {remindersEnabled && <div className="daylight-reminder-list">
+        {reminderRows.map((value, index) => <div className="daylight-reminder-row" key={index}>
+          <label className="daylight-reminder-time">
+            <input className="daylight-reminder-offset" type="number" min={0} step={1} inputMode="numeric" required value={value} aria-label={t("リマインダー{0}の開始何分前", index + 1)}
+              onInput={e => changeReminders(reminderRows.map((minute, i) => i === index ? e.currentTarget.value : minute))} />
             {t("分前")}
           </label>
-          <button type="button" aria-label={t("リマインダー{0}を削除", index + 1)}
-            onClick={() => changeReminders(reminders.filter((_, i) => i !== index))}>{t("削除")}</button>
+          <button className="daylight-reminder-remove" type="button" aria-label={t("リマインダー{0}を削除", index + 1)} title={t("リマインダー{0}を削除", index + 1)}
+            onClick={() => {
+              const remaining = reminderRows.filter((_, i) => i !== index);
+              pendingReminderFocus.current = remaining.length ? Math.min(index, remaining.length - 1) : 'switch';
+              if (!remaining.length) setRemindersEnabled(false);
+              changeReminders(remaining.length ? remaining : undefined);
+            }}><span ref={trashIcon} aria-hidden="true" /></button>
         </div>)}
-        {!reminders.length && <p>{t("この予定のリマインダーはオフです。")}</p>}
-        <button type="button" onClick={() => changeReminders([...reminders, ''])}>{t("リマインダーを追加")}</button>
-      </>}
+        <button className="daylight-reminder-add" type="button" onClick={() => {
+          pendingReminderFocus.current = reminderRows.length;
+          changeReminders([...reminderRows, '']);
+        }}><span ref={plusIcon} aria-hidden="true" />{t("リマインダーを追加")}</button>
+      </div>}
     </fieldset>
     {snapshot?.notes && <div className="daylight-existing-notes">{snapshot.notes}</div>}
     <label className="daylight-form-field"><span>{snapshot ? t("メモを追記") : t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>

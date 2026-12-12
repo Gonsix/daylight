@@ -1,10 +1,8 @@
 {
   "リマインダー": "Reminders",
-  "既定の時間を使う（{0}分前）": "Use the default ({0} min before)",
   "リマインダー{0}の開始何分前": "Minutes before the start for reminder {0}",
   "分前": "min before",
   "リマインダー{0}を削除": "Remove reminder {0}",
-  "この予定のリマインダーはオフです。": "Reminders are off for this event.",
   "リマインダーを追加": "Add reminder",
   "リマインダーは0分以上の整数で入力してください。": "Enter a whole number of minutes, 0 or greater.",
   "既定のリマインダー": "Default reminder",

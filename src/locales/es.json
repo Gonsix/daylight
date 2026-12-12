@@ -1,10 +1,8 @@
 {
   "リマインダー": "Recordatorios",
-  "既定の時間を使う（{0}分前）": "Usar el valor predeterminado ({0} min antes)",
   "リマインダー{0}の開始何分前": "Minutos antes del inicio para el recordatorio {0}",
   "分前": "min antes",
   "リマインダー{0}を削除": "Quitar el recordatorio {0}",
-  "この予定のリマインダーはオフです。": "Los recordatorios están desactivados para este evento.",
   "リマインダーを追加": "Añadir recordatorio",
   "リマインダーは0分以上の整数で入力してください。": "Introduce un número entero de minutos igual o mayor que 0.",
   "既定のリマインダー": "Recordatorio predeterminado",

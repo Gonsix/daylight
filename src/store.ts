@@ -163,7 +163,10 @@ export class DaylightStore {
         projectLabel: target?.[2] || linked?.basename || target?.[1] || project,
         parentTaskPath: parentFile?.path ?? null, parentTaskLabel: parentLink?.[2] || (parentFile ? titleFor(parentFile.basename,'task') : parentLink?.[1]) || parent,
         archived: fm.archived === true,
-        ...(kind === 'event' ? { reminderMinutes: readReminderMinutes(fm.reminder_minutes) } : {}),
+        ...(kind === 'event' ? {
+          reminderMinutes: readReminderMinutes(fm.reminder_minutes),
+          remindersEnabled: fm.reminders_enabled !== false,
+        } : {}),
         ...(() => {
           const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
           const taskStart = dateTime(fm.task_start) ?? sessions[0]?.start ?? null;
@@ -502,7 +505,7 @@ export class DaylightStore {
       input: { title: titleFor(file.basename,'event'), start: format(fm.schedule_start), end: format(fm.schedule_end),
         status: typeof fm.status === 'string' ? fm.status : '',
         projectPath: linkedProject?.path || (rawProject ? KEEP_PROJECT : ''), memo: '',
-        reminderMinutes: readReminderMinutes(fm.reminder_minutes) } };
+        reminderMinutes: readReminderMinutes(fm.reminder_minutes), remindersEnabled: fm.reminders_enabled !== false } };
   }
   async updateEvent(snapshot: EventSnapshot, input: EventInput): Promise<TFile> {
     const checked = validateEvent(input);

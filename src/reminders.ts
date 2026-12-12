@@ -24,7 +24,7 @@ export function startEventReminders(
 
     let next = Infinity;
     for (const event of store.items()) {
-      if (event.kind !== 'event' || event.start === null || event.archived || !isActive(event)) continue;
+      if (event.kind !== 'event' || event.start === null || event.remindersEnabled === false || event.archived || !isActive(event)) continue;
       const offsets = event.reminderMinutes ?? [store.defaultReminderMinutes];
       for (const minutes of offsets) {
         const time = event.start - minutes * MINUTE_MS;

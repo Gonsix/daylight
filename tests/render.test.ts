@@ -223,14 +223,15 @@ test('English dashboard and composers translate fixed labels and Japanese can be
     return module.exports;
   });
   const get = (name:string) => modules.find(module=>module[name])[name];
-  const store = {subscribe:()=>()=>{},snapshot:()=>1,items:()=>[],language:'en'};
+  const store = {subscribe:()=>()=>{},snapshot:()=>1,items:()=>[],defaultReminderMinutes:10,language:'en'};
+  const eventProps = { store, seed: { title: '', start: '', end: '', status: 'todo', projectPath: '', memo: '' }, close: () => {} };
   const row:Item = {path:'T.md',title:'Example',kind:'task',status:'todo',targetDate:'',start:null,end:null,due:null,projectPath:null,projectLabel:'',archived:false};
   i18n.setLanguage('en');
   try {
     const nodes = [
       React.createElement(get('Daylight'),{store,initialDate:'2026-11-13'}),
       ...(['task','project'] as const).map(kind=>React.createElement(get('CreateForm'),{store,kind,close:()=>{}})),
-      React.createElement(get('EventForm'),{store,seed:{title:'',start:'',end:'',status:'todo',projectPath:'',memo:''},close:()=>{}}),
+      React.createElement(get('EventForm'), eventProps),
       React.createElement(get('DeleteNoteForm'),{store,item:row,snapshot:{path:row.path,kind:'task',content:''},close:()=>{},onDeleted:()=>{}}),
       React.createElement(get('TaskProperties'),{item:row,store,revision:1,onSaved:()=>{},initialSnapshot:{path:row.path,types:{},properties:{tags:['task'],status:'on_going',task_sessions:['2026-11-13T09:00:00..2026-11-13T09:30:00']}}}),
     ];
@@ -240,6 +241,15 @@ test('English dashboard and composers translate fixed labels and Japanese can be
     assert.ok(html.includes(i18n.t('未着手')));
     assert.ok(renderToStaticMarkup<any>(nodes[5]).includes('Add session'));
     assert.ok(renderToStaticMarkup<any>(nodes[5]).includes('Title'));
+    const reminderForm = renderToStaticMarkup<any>(nodes[3]);
+    assert.match(reminderForm, /role="switch" checked/);
+    assert.match(reminderForm.match(/<input[^>]*daylight-reminder-offset[^>]*>/)?.[0] ?? '', /value="10"/);
+    assert.match(reminderForm.match(/<button[^>]*daylight-reminder-remove[^>]*>/)?.[0] ?? '', /aria-label="Remove reminder 1"/);
+    const paused = renderToStaticMarkup<any>(React.createElement(get('EventForm'), {
+      ...eventProps, seed: { ...eventProps.seed, remindersEnabled: false, reminderMinutes: [30, 10] },
+    }));
+    assert.match(paused, /role="switch"/);
+    assert.doesNotMatch(paused, /daylight-reminder-(offset|remove|add)/);
     for (const language of ['zh-CN', 'ko', 'zh-TW', 'es', 'de', 'fr', 'pt-BR'] as const) {
       store.language = language;
       i18n.setLanguage(language);
