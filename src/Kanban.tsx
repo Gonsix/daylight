@@ -1,6 +1,6 @@
 import type { TargetedMouseEvent, TargetedDragEvent } from 'preact';
 import { t, useLanguage } from './i18n';
-import React, { useMemo, useRef, useState } from 'preact/compat';
+import React, { useEffect, useMemo, useRef, useState } from 'preact/compat';
 import { Menu, Notice, Platform } from 'obsidian';
 import { childTasks, canParent } from './hierarchy';
 import { isTaskRunning, workDuration } from './execution';
@@ -54,7 +54,7 @@ export function subtaskDrop(items: Item[], child: Item, target: Item, fraction: 
   if (target.path === child.path || target.path === child.parentTaskPath) return 'none';
   return fraction >= 0.25 && fraction <= 0.75 && canParent(items,child.path,target.path) ? 'reparent' : 'detach';
 }
-export function Kanban({ items, allItems = items, store, onSelect, onAddTask, onDelete }: { items: Item[]; allItems?: Item[]; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; onAddTask?: (status: Status) => void; onDelete?: (item: Item) => void }) {
+export function Kanban({ items, allItems = items, store, onSelect, onAddTask, onDelete, revision }: { items: Item[]; allItems?: Item[]; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; onAddTask?: (status: Status) => void; onDelete?: (item: Item) => void; revision?: number }) {
   useLanguage();
   const [showOther,setShowOther] = useState(false), [over,setOver] = useState(''), [busy,setBusy] = useState<string | null>(null);
   const [menu,setMenu] = useState<string | null>(null), [query,setQuery] = useState('');
