@@ -178,6 +178,11 @@
 .daylight-title-field input { font-size: 16px; height: 41px; }
 .daylight-form-times { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
 .daylight-form-field select option { background: var(--daylight-surface); color: var(--daylight-text); }
+.daylight-reminder-fields { min-width: 0; padding: 0; margin: 0 0 17px; border: 0; }
+.daylight-reminder-fields legend { margin-bottom: 7px; color: var(--daylight-muted); font-size: 11px; }
+.daylight-reminder-default, .daylight-reminder-row, .daylight-reminder-row label { display: flex; align-items: center; gap: 8px; }
+.daylight-reminder-fields p, .daylight-reminder-row { margin: 8px 0; }
+.daylight-reminder-row input { width: 7em; }
 .daylight-form-actions { display: flex; gap: 9px; justify-content: flex-end; margin-top: 8px; }
 .daylight-app .daylight-form-actions button { padding: 7px 13px; background: transparent; color: var(--daylight-muted); border: 1px solid var(--daylight-border); border-radius: 6px; font-size: 12px; }
 .daylight-app .daylight-form-actions .daylight-create { background: #23536b; border-color: #326982; color: #e1f5ff; }

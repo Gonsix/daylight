@@ -17,6 +17,7 @@ export interface Item {
   completedAt?: number | null;
   taskStart?: number | null; taskEnd?: number | null;
   taskSessions?: WorkSession[];
+  reminderMinutes?: number[];
 }
 export const isStatus = (value: string): value is Status => Object.hasOwn(STATUS, value);
 export const isActive = (item: Item) => !['done', 'cancelled'].includes(item.status);

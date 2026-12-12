@@ -8,12 +8,12 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
-async function loadPlugin(saved: any = null, existing: any[] = [], storageError?: Error, modernSettings = false) {
+async function loadPlugin(saved: any = null, existing: any[] = [], storageError?: Error, modernSettings = false, macOS = false) {
   const result=await build({loader:{'.md':'text'},entryPoints:[path.resolve('src/main.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','preact','preact/*']});
   const registrations:any={notices:[],errors:[],openedLeaves:[],leafArgs:[],revealedLeaves:[]};
   let layoutReady=false;
   class Plugin {
-    app:any; registerEvent() {} register(callback:any) { registrations.cleanup = callback; }
+    app:any; registerEvent() {} registerDomEvent() {} register(callback:any) { registrations.cleanup = callback; }
     async loadData() { return saved; }
     async saveData(data:any) { registrations.saved = { ...data }; }
     addSettingTab(tab:any) { registrations.settingsTab = tab; }
@@ -28,13 +28,69 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
   const storageFiles=new Map<string,any>();
   class MarkdownRenderChild { constructor(public containerEl:any){} }
   const require=createRequire(path.join(process.cwd(),'package.json'));const module={exports:{} as any};
-  const win = {setTimeout,clearTimeout};
-  vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,window:win,console:{...console,error:(...args:any[])=>registrations.errors.push(args)},Intl,Date,setTimeout,clearTimeout,
-    require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder,requireApiVersion:()=>modernSettings,addIcon:()=>{},Plugin,PluginSettingTab:class { update(){registrations.settingsUpdated=(registrations.settingsUpdated??0)+1;} containerEl:any; constructor(..._args:any[]){} },Setting:class { setName(name:string){(registrations.settingNames??=[]).push(name);return this;} setDesc(){return this;} addText(){return this;} addButton(){return this;} addToggle(){return this;} addDropdown(callback:any){const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;} },Notice:class {constructor(message:string){registrations.notices.push(message);}},Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
+  const systemNotifications: { title: string; options: NotificationOptions }[] = [];
+  const reminderTones: number[] = [];
+  class AudioContext {
+    state = 'running';
+    currentTime = 0;
+    destination = {};
+    createOscillator() {
+      return {
+        frequency: { setValueAtTime() {} },
+        connect() {},
+        start: (time: number) => reminderTones.push(time),
+        stop() {},
+      };
+    }
+    createGain() {
+      return {
+        gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {} },
+        connect() {},
+      };
+    }
+  }
+  class SystemNotification {
+    static permission: NotificationPermission = 'granted';
+    constructor(title: string, options: NotificationOptions) { systemNotifications.push({ title, options }); }
+    addEventListener() {}
+  }
+  type NoticeElement = { ownerDocument: TestDocument; message: string };
+  type TestDocument = {
+    notices: Set<NoticeElement>;
+    body: { querySelector: () => { appendChild: (element: NoticeElement) => void } };
+  };
+  const makeDocument = (): TestDocument => {
+    const document: TestDocument = { notices: new Set(), body: { querySelector: () => host } };
+    const host = {
+      appendChild(element: NoticeElement) {
+        element.ownerDocument.notices.delete(element);
+        element.ownerDocument = document;
+        document.notices.add(element);
+      },
+    };
+    return document;
+  };
+  const win = {setTimeout,clearTimeout,Notification:SystemNotification,AudioContext,document:makeDocument()};
+  class Notice {
+    containerEl: NoticeElement;
+    constructor(message: string) {
+      registrations.notices.push(message);
+      const ownerDocument = registrations.activeDocument ?? win.document;
+      this.containerEl = { ownerDocument, message };
+      ownerDocument.notices.add(this.containerEl);
+    }
+  }
+  const createFragment = (render: (fragment: { createEl: (tag: string, options?: { text: string }) => void; appendText: (text: string) => void }) => void) => {
+    const text: string[] = [];
+    render({ createEl: (tag, options) => text.push(tag === 'br' ? '\n' : options?.text ?? ''), appendText: value => text.push(value) });
+    return text.join('');
+  };
+  vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,window:win,createFragment,console:{...console,error:(...args:any[])=>registrations.errors.push(args)},Intl,Date,setTimeout,clearTimeout,
+    require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder,Platform:{isMacOS:macOS},requireApiVersion:()=>modernSettings,addIcon:()=>{},Plugin,PluginSettingTab:class { update(){registrations.settingsUpdated=(registrations.settingsUpdated??0)+1;} containerEl:any; constructor(..._args:any[]){} },Setting:class { setName(name:string){(registrations.settingNames??=[]).push(name);return this;} setDesc(){return this;} addText(){return this;} addButton(){return this;} addToggle(){return this;} addDropdown(callback:any){const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;} },Notice,Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
   const plugin=new module.exports.default();
-  plugin.app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:(arg?:any)=>{registrations.leafArgs.push(arg);const leaf:any={setViewState:async(state:any)=>{registrations.opened=state;registrations.openedLeaves.push({leaf,state});}};return leaf;},revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;registrations.revealedLeaves.push(leaf);}}};
+  plugin.app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{on:()=>({}),iterateAllLeaves:(callback:any)=>{for(const container of registrations.windowContainers??[])callback({getContainer:()=>container});},onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:(arg?:any)=>{registrations.leafArgs.push(arg);const leaf:any={setViewState:async(state:any)=>{registrations.opened=state;registrations.openedLeaves.push({leaf,state});}};return leaf;},revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;registrations.revealedLeaves.push(leaf);}}};
   await plugin.onload();
-  return { plugin, registrations, storageFiles, win };
+  return { plugin, registrations, storageFiles, win, systemNotifications, makeDocument, reminderTones };
 }
 
 test('plugin loads and registers independent view, command and date-aware Markdown embeds', async () => {
@@ -108,6 +164,61 @@ test('startup preference is persisted', async () => {
   plugin.settings.openOnStartup = true;
   await plugin.saveSettings();
   assert.equal(registrations.saved.openOnStartup, true);
+});
+
+test('macOS reminders send the same title and time to both notification channels', async () => {
+  const { plugin, registrations, systemNotifications, win } = await loadPlugin(
+    { defaultReminderMinutes: 0, reminderSound: false }, [], undefined, false, true,
+  );
+  assert.equal(plugin.store.defaultReminderMinutes, 0);
+  const start = new Date(2026, 11, 12, 15).getTime();
+  await plugin.showEventReminder('Review', start);
+  assert.equal(systemNotifications[0].title, 'Review');
+  assert.equal(systemNotifications[0].options.silent, true);
+  assert.equal(registrations.notices[0], `Review\n${systemNotifications[0].options.body}`);
+
+  win.Notification.permission = 'denied';
+  await plugin.showEventReminder('Still visible in Obsidian', start);
+  assert.equal(systemNotifications.length, 1);
+  assert.match(registrations.notices[1], /Still visible in Obsidian/);
+});
+
+test('test and scheduled reminders each show once in every open Obsidian window', async () => {
+  const { plugin, registrations, systemNotifications, win, makeDocument, reminderTones } = await loadPlugin(null, [], undefined, false, true);
+  const firstPopup = makeDocument();
+  const secondPopup = makeDocument();
+  const closedPopup = makeDocument();
+  registrations.activeDocument = secondPopup;
+  registrations.windowContainers = [
+    { doc: win.document, win: { closed: false } },
+    { doc: firstPopup, win: { closed: false } },
+    { doc: firstPopup, win: { closed: false } },
+    { doc: secondPopup, win: { closed: false } },
+    { doc: closedPopup, win: { closed: true } },
+  ];
+  const start = new Date(2026, 11, 12, 15).getTime();
+  await plugin.showEventReminder('Test reminder', start, true);
+  await plugin.showEventReminder('Scheduled reminder', start);
+
+  for (const document of [win.document, firstPopup, secondPopup]) {
+    assert.deepEqual([...document.notices].map(notice => notice.message.split('\n')[0]), ['Test reminder', 'Scheduled reminder']);
+  }
+  assert.equal(closedPopup.notices.size, 0);
+  assert.deepEqual(systemNotifications.map(notification => notification.title), ['Test reminder', 'Scheduled reminder']);
+  assert.equal(reminderTones.length, 2);
+  assert.ok(systemNotifications.every(notification => notification.options.silent));
+});
+
+test('the reminder sound works with OS notifications denied and follows the sound switch', async () => {
+  const { plugin, registrations, win, systemNotifications, reminderTones } = await loadPlugin(null, [], undefined, false, true);
+  win.Notification.permission = 'denied';
+  await plugin.showEventReminder('Audible', Date.now());
+  assert.equal(reminderTones.length, 1);
+  plugin.settings.reminderSound = false;
+  await plugin.showEventReminder('Silent', Date.now());
+  assert.equal(reminderTones.length, 1);
+  assert.equal(registrations.notices.length, 2);
+  assert.equal(systemNotifications.length, 0);
 });
 
 test('obsolete kanban preference is discarded while startup and storage settings are preserved',async()=>{
@@ -247,7 +358,8 @@ test('malformed saved settings fall back to valid defaults without preventing st
 test('settings expose searchable definitions and refresh through the modern API when supported', async () => {
   const { registrations } = await loadPlugin(null, [], undefined, true);
   const tab = registrations.settingsTab;
-  assert.equal(tab.getSettingDefinitions().length, 4);
+  assert.ok(tab.getSettingDefinitions().some(({ name }: { name: string }) => name === 'Default reminder'));
+  assert.ok(tab.getSettingDefinitions().some(({ name }: { name: string }) => name === 'Reminder notifications'));
   assert.ok(tab.getSettingDefinitions().every((row: any) => row.name && typeof row.render === 'function'));
   tab.containerEl = { empty() {} };
   tab.display();

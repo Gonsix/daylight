@@ -3,7 +3,7 @@ import { t } from './i18n';
 import { App, Plugin, TAbstractFile, TFile, TFolder, parseYaml, stringifyYaml } from 'obsidian';
 import { DaylightStorage } from './storage';
 import { orderedTasks, orderBetween } from './order';
-import { EventInput, EventSnapshot, KEEP_PROJECT, eventDocument, renderEvent, updateEventDocument, validateEvent } from './event';
+import { DEFAULT_REMINDER_MINUTES, EventInput, EventSnapshot, KEEP_PROJECT, eventDocument, readReminderMinutes, renderEvent, updateEventDocument, validateEvent } from './event';
 import { appendMemo, dateTime, dateValue, dayKey, isStatus, Item, itemSessions, Kind, notesText, parseWorkSessions, timeLabel, titleFor, WorkSession } from './model';
 import { mergeTaskProperties, PropertyChanges, TaskSnapshot, taskDocument } from './task';
 import { isFrontmatterRunning, isTaskRunning, pauseWork, recordWorkStatus } from './execution';
@@ -28,6 +28,7 @@ export class DaylightStore {
   private ready = false;
   private notifyTimer: number | null = null;
   sortOrderGap = 10000;
+  defaultReminderMinutes = DEFAULT_REMINDER_MINUTES;
   language: Language = DEFAULT_LANGUAGE;
   constructor(public app: App, plugin: Plugin, root = 'Daylight') {
     this.storage = new DaylightStorage(app,root);
@@ -161,6 +162,7 @@ export class DaylightStore {
         projectLabel: target?.[2] || linked?.basename || target?.[1] || project,
         parentTaskPath: parentFile?.path ?? null, parentTaskLabel: parentLink?.[2] || (parentFile ? titleFor(parentFile.basename,'task') : parentLink?.[1]) || parent,
         archived: fm.archived === true,
+        ...(kind === 'event' ? { reminderMinutes: readReminderMinutes(fm.reminder_minutes) } : {}),
         ...(() => {
           const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
           const taskStart = dateTime(fm.task_start) ?? sessions[0]?.start ?? null;
@@ -488,7 +490,8 @@ export class DaylightStore {
     return { path, content, notes: notesText(content), projectLabel: link?.[2] || resolved?.basename || rawProject,
       input: { title: titleFor(file.basename,'event'), start: format(fm.schedule_start), end: format(fm.schedule_end),
         status: typeof fm.status === 'string' ? fm.status : '',
-        projectPath: linkedProject?.path || (rawProject ? KEEP_PROJECT : ''), memo: '' } };
+        projectPath: linkedProject?.path || (rawProject ? KEEP_PROJECT : ''), memo: '',
+        reminderMinutes: readReminderMinutes(fm.reminder_minutes) } };
   }
   async updateEvent(snapshot: EventSnapshot, input: EventInput): Promise<TFile> {
     const checked = validateEvent(input);

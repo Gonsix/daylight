@@ -1,20 +1,29 @@
 import { isRecord, valueText } from './value';
-import { DEFAULT_LANGUAGE, LANGUAGE_INFO, LANGUAGES, Language, parseLanguage, setLanguage, subscribeLanguage, t, translate } from './i18n';
+import { DEFAULT_LANGUAGE, LANGUAGE_INFO, LANGUAGES, Language, locale, parseLanguage, setLanguage, subscribeLanguage, t, translate } from './i18n';
 import React from 'preact/compat';
 import { createRoot } from 'preact/compat/client';
 type Root = ReturnType<typeof createRoot>;
-import { ItemView, MarkdownRenderChild, Notice, Plugin, PluginSettingTab, Setting, WorkspaceLeaf, addIcon, parseYaml, requireApiVersion } from 'obsidian';
+import { ItemView, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, Setting, WorkspaceLeaf, addIcon, parseYaml, requireApiVersion } from 'obsidian';
 import { Daylight } from './Daylight';
 import { DaylightStore } from './store';
 import { validDay } from './model';
 import { DAYLIGHT_ICON, DAYLIGHT_ICON_SVG } from './icon';
 import { DEFAULT_ROOT, storageRoot } from './storage';
+import { DEFAULT_REMINDER_MINUTES, isReminderMinute, parseReminderMinute } from './event';
+import { startEventReminders } from './reminders';
+import { ReminderSound } from './reminder-sound';
 
 const timerHost = window;
 
 const VIEW_TYPE = 'daylight';
-interface DaylightSettings { openOnStartup: boolean; rootFolder: string; sortOrderGap: number; language: Language }
-const DEFAULT_SETTINGS: DaylightSettings = { openOnStartup: false, rootFolder: DEFAULT_ROOT, sortOrderGap: 10000, language: DEFAULT_LANGUAGE };
+interface DaylightSettings {
+  openOnStartup: boolean; rootFolder: string; sortOrderGap: number; language: Language;
+  defaultReminderMinutes: number; reminderSound: boolean;
+}
+const DEFAULT_SETTINGS: DaylightSettings = {
+  openOnStartup: false, rootFolder: DEFAULT_ROOT, sortOrderGap: 10000, language: DEFAULT_LANGUAGE,
+  defaultReminderMinutes: DEFAULT_REMINDER_MINUTES, reminderSound: true,
+};
 
 class DaylightSettingTab extends PluginSettingTab {
   constructor(private dashboard: DaylightPlugin) { super(dashboard.app, dashboard); }
@@ -24,6 +33,8 @@ class DaylightSettingTab extends PluginSettingTab {
       { name: t("Daylightフォルダの配置場所"), desc: t("Vault内の配置場所です。保存するとタスク・予定・プロジェクト・テンプレートをまとめて移動します。例: Daylight / etc/Daylight"), render: (setting: Setting) => this.renderRoot(setting) },
       { name: t("ソートオーダーの間隔"), desc: t("新規タスクや状態を変更したタスクを末尾に追加するときの間隔です。1以上の整数を指定してください。既存の順序は変更しません。"), render: (setting: Setting) => this.renderGap(setting) },
       { name: t("起動時にDaylightを開く"), desc: t("Obsidianの起動後、専用タブをホーム画面として表示します。開いているノートは保持します。HearthやHomepageの起動時表示はオフにしてください。"), render: (setting: Setting) => this.renderStartup(setting) },
+      { name: t("既定のリマインダー"), desc: t("予定の開始何分前に通知するかを設定します。0は開始時刻です。"), render: (setting: Setting) => this.renderReminderMinutes(setting) },
+      { name: t("リマインダーの通知"), desc: '', render: (setting: Setting) => this.renderReminderNotification(setting) },
     ];
   }
   // Obsidian versions before 1.13 still need the imperative renderer.
@@ -92,6 +103,50 @@ class DaylightSettingTab extends PluginSettingTab {
           }
         }));
   }
+  private renderReminderMinutes(setting: Setting) {
+    let minutes = String(this.dashboard.settings.defaultReminderMinutes);
+    setting
+      .addText(text => text.setValue(minutes).onChange(value => { minutes = value; }))
+      .addButton(button => button.setButtonText(t("保存")).onClick(async () => {
+        const value = parseReminderMinute(minutes);
+        if (!isReminderMinute(value)) {
+          new Notice(t("リマインダーは0分以上の整数で入力してください。"));
+          return;
+        }
+        const previous = this.dashboard.settings.defaultReminderMinutes;
+        button.setDisabled(true);
+        this.dashboard.settings.defaultReminderMinutes = value;
+        try {
+          await this.dashboard.saveSettings();
+          new Notice(t("既定のリマインダーを保存しました。"));
+        } catch {
+          this.dashboard.settings.defaultReminderMinutes = previous;
+          new Notice(t("設定を保存できませんでした。"));
+        } finally {
+          button.setDisabled(false);
+        }
+      }));
+  }
+  private renderReminderNotification(setting: Setting) {
+    const label = t("通知音");
+    setting.setDesc(label).addToggle(toggle => {
+      toggle.toggleEl.setAttribute('aria-label', label);
+      toggle.setValue(this.dashboard.settings.reminderSound).onChange(async value => {
+        const previous = this.dashboard.settings.reminderSound;
+        toggle.setDisabled(true);
+        this.dashboard.settings.reminderSound = value;
+        try { await this.dashboard.saveSettings(); }
+        catch {
+          this.dashboard.settings.reminderSound = previous;
+          toggle.setValue(previous);
+          new Notice(t("設定を保存できませんでした。"));
+        } finally { toggle.setDisabled(false); }
+      });
+    });
+    setting.addButton(button => button.setButtonText(t("通知を試す")).onClick(() => {
+      void this.dashboard.showEventReminder(t("リマインダーのテスト"), Date.now(), true);
+    }));
+  }
 }
 class Boundary extends React.Component<{ children: React.ReactNode }, { error: boolean }> {
   state = { error: false };
@@ -125,20 +180,42 @@ class DaylightEmbed extends MarkdownRenderChild {
 }
 export default class DaylightPlugin extends Plugin {
   store!: DaylightStore;
+  private readonly reminderAudio = new ReminderSound();
   private openCommand: import('obsidian').Command | null = null;
   settings: DaylightSettings = { ...DEFAULT_SETTINGS };
   async onload() {
     addIcon(DAYLIGHT_ICON, DAYLIGHT_ICON_SVG);
     const rawSaved: unknown = await this.loadData();
     const saved = isRecord(rawSaved) ? rawSaved : {};
-    this.settings = { openOnStartup: typeof saved?.openOnStartup === 'boolean' ? saved.openOnStartup : DEFAULT_SETTINGS.openOnStartup, rootFolder: typeof saved?.rootFolder === 'string' ? storageRoot(saved.rootFolder) : DEFAULT_ROOT, sortOrderGap: typeof saved.sortOrderGap === 'number' && Number.isSafeInteger(saved.sortOrderGap) && saved.sortOrderGap > 0 ? saved.sortOrderGap : 10000, language: parseLanguage(saved?.language) };
+    this.settings = {
+      openOnStartup: typeof saved.openOnStartup === 'boolean' ? saved.openOnStartup : DEFAULT_SETTINGS.openOnStartup,
+      rootFolder: typeof saved.rootFolder === 'string' ? storageRoot(saved.rootFolder) : DEFAULT_SETTINGS.rootFolder,
+      sortOrderGap: typeof saved.sortOrderGap === 'number' && Number.isSafeInteger(saved.sortOrderGap) && saved.sortOrderGap > 0 ? saved.sortOrderGap : DEFAULT_SETTINGS.sortOrderGap,
+      language: parseLanguage(saved.language),
+      defaultReminderMinutes: isReminderMinute(saved.defaultReminderMinutes) ? saved.defaultReminderMinutes : DEFAULT_SETTINGS.defaultReminderMinutes,
+      reminderSound: typeof saved.reminderSound === 'boolean' ? saved.reminderSound : DEFAULT_SETTINGS.reminderSound,
+    };
     if (saved && Object.hasOwn(saved,'enableKanban')) await this.saveData(this.settings);
     setLanguage(this.settings.language);
     this.addSettingTab(new DaylightSettingTab(this));
     this.store = new DaylightStore(this.app, this, this.settings.rootFolder);
     this.store.sortOrderGap = this.settings.sortOrderGap;
     this.store.language = this.settings.language;
+    this.store.defaultReminderMinutes = this.settings.defaultReminderMinutes;
     setLanguage(this.settings.language);
+    const audioWindows = new WeakSet<Window>();
+    const prepareAudioOnInteraction = (win: Window) => {
+      if (audioWindows.has(win)) return;
+      audioWindows.add(win);
+      const prepare = () => { if (this.settings.reminderSound) this.reminderAudio.prepare(win); };
+      this.registerDomEvent(win, 'pointerup', prepare, { capture: true });
+      this.registerDomEvent(win, 'keydown', prepare, { capture: true });
+    };
+    prepareAudioOnInteraction(timerHost);
+    this.app.workspace.iterateAllLeaves(leaf => prepareAudioOnInteraction(leaf.getContainer().win));
+    this.registerEvent(this.app.workspace.on('window-open', (_, win) => prepareAudioOnInteraction(win)));
+    this.register(() => this.reminderAudio.close());
+    this.register(startEventReminders(timerHost, this.store, (title, start) => { void this.showEventReminder(title, start); }));
     this.registerView(VIEW_TYPE, leaf => new DaylightView(leaf, this.store));
     const openInNewTab = async () => {
       const leaf = this.app.workspace.getLeaf('tab');
@@ -222,9 +299,59 @@ export default class DaylightPlugin extends Plugin {
     await this.saveData(this.settings);
     this.store.sortOrderGap = this.settings.sortOrderGap;
     this.store.language = this.settings.language;
+    this.store.defaultReminderMinutes = this.settings.defaultReminderMinutes;
     setLanguage(this.settings.language);
     if (this.openCommand) this.openCommand.name = t("ダッシュボードを新しいタブで開く");
     this.store.invalidate();
+  }
+  async showEventReminder(title: string, start: number, test = false) {
+    const dateAndTime = new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeStyle: 'short' }).format(start);
+    const body = t("開始日時 {0}", dateAndTime);
+    const documents = new Set([timerHost.document]);
+    this.app.workspace.iterateAllLeaves(leaf => {
+      const { doc, win } = leaf.getContainer();
+      if (!win.closed) documents.add(doc);
+    });
+    for (const target of documents) {
+      const message = createFragment(fragment => {
+        fragment.createEl('strong', { text: title });
+        fragment.createEl('br');
+        fragment.appendText(body);
+      });
+      const { containerEl } = new Notice(message, 10000);
+      // Notice starts in the focused window. Moving its element preserves its
+      // own dismissal and timeout while displaying it in the intended window.
+      if (containerEl.ownerDocument === target) continue;
+      let host = target.body.querySelector(':scope > .notice-container');
+      if (!host) {
+        const createdHost = target.body.createDiv('notice-container');
+        const cleanup = new MutationObserver(() => {
+          if (createdHost.childElementCount) return;
+          cleanup.disconnect();
+          createdHost.remove();
+        });
+        cleanup.observe(createdHost, { childList: true });
+        host = createdHost;
+      }
+      host.appendChild(containerEl);
+    }
+
+    if (this.settings.reminderSound) this.reminderAudio.play(timerHost.activeWindow ?? timerHost);
+    if (!Platform.isMacOS) return;
+    const SystemNotification = timerHost.Notification;
+    try {
+      const permission = test && SystemNotification?.permission === 'default'
+        ? await SystemNotification.requestPermission()
+        : SystemNotification?.permission;
+      if (!SystemNotification || permission !== 'granted') {
+        if (test) new Notice(t("macOSの通知設定でObsidianの通知を許可してください。"));
+        return;
+      }
+      const notification = new SystemNotification(title, { body, silent: true });
+      if (test) notification.addEventListener('error', () => new Notice(t("macOSの通知を表示できませんでした。")));
+    } catch {
+      if (test) new Notice(t("macOSの通知を表示できませんでした。"));
+    }
   }
   async changeRootFolder(value: string) {
     const next=storageRoot(value),previous=this.settings.rootFolder;

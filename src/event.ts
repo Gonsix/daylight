@@ -31,12 +31,29 @@ export function rangeDateTimes(day: string, range: TimeRange) {
 }
 export interface EventInput {
   title: string; start: string; end: string; status: string; projectPath: string; memo: string;
+  reminderMinutes?: number[];
+}
+export const MINUTE_MS = 60_000;
+export const DEFAULT_REMINDER_MINUTES = 10;
+export function isReminderMinute(value: unknown): value is number {
+  return typeof value === 'number' && value >= 0 && Number.isSafeInteger(value) && Number.isSafeInteger(value * MINUTE_MS);
+}
+export function parseReminderMinute(value: string): number {
+  const text = value.trim();
+  return /^\d+$/.test(text) ? Number(text) : NaN;
+}
+function uniqueReminderMinutes(values: number[]): number[] {
+  return [...new Set(values)].sort((a, b) => b - a);
+}
+export function readReminderMinutes(value: unknown): number[] | undefined {
+  if (value == null) return undefined;
+  return uniqueReminderMinutes((Array.isArray(value) ? value : [value]).filter(isReminderMinute));
 }
 export const KEEP_PROJECT = '__keep_original_project__';
 export interface EventSnapshot {
   path: string; content: string; input: EventInput; notes: string; projectLabel: string;
 }
-export function validateEvent(input: EventInput): { title: string; start: string; end: string; status: Status } {
+export function validateEvent(input: EventInput): { title: string; start: string; end: string; status: Status; reminderMinutes?: number[] } {
   const title = input.title.trim();
   if (!title) throw new Error(t("タイトルを入力してください。"));
   if (/[\\/:*?"<>|#^[\]]/.test(title) || hasControlCharacters(title) || /\.$/.test(title)) throw new Error(t("タイトルにファイル名で使えない記号が含まれています。"));
@@ -46,8 +63,9 @@ export function validateEvent(input: EventInput): { title: string; start: string
   if (start % 60000 || end % 60000) throw new Error(t("時刻は1分単位で指定してください。"));
   if (end <= start) throw new Error(t("終了日時は開始日時より後にしてください。"));
   if (!isStatus(input.status)) throw new Error(t("状態を選択してください。"));
+  if (input.reminderMinutes?.some(value => !isReminderMinute(value))) throw new Error(t("リマインダーは0分以上の整数で入力してください。"));
   const format = (time: number) => `${dayKey(time)}T${timeLabel(time)}:00`;
-  return { title, start: format(start), end: format(end), status: input.status };
+  return { title, start: format(start), end: format(end), status: input.status, reminderMinutes: readReminderMinutes(input.reminderMinutes) };
 }
 
 export interface YamlAdapter { parse: (source: string) => unknown; stringify: (value: unknown) => string; }
@@ -64,6 +82,7 @@ export function updateEventDocument(content: string, input: EventInput, project:
   const checked = validateEvent(input), { fm, body, newline } = eventDocument(content, yaml);
   fm.status = checked.status; fm.target_date = checked.start.slice(0, 10);
   fm.schedule_start = checked.start; fm.schedule_end = checked.end; fm.project = project;
+  fm.reminder_minutes = checked.reminderMinutes ?? null;
   const header = yaml.stringify(fm).trimEnd().replace(/\r?\n/g, newline);
   const updated = `---${newline}${header}${newline}---${newline}${body}`;
   return input.memo.trim() ? appendMemo(updated, input.memo, stamp) : updated;
@@ -85,6 +104,7 @@ export function renderEvent(template: string, input: EventInput, projectLink: st
   fm.status = value.status;
   fm.target_date = value.start.slice(0, 10);
   fm.schedule_start = value.start; fm.schedule_end = value.end;
+  fm.reminder_minutes = value.reminderMinutes ?? null;
   fm.project = projectLink || null;
   const body = expanded.slice(match[0].length);
   let content = `---\n${yaml.stringify(fm).trimEnd()}\n---\n${body}`;

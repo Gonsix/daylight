@@ -4,25 +4,28 @@ import { createRoot } from 'preact/compat/client';
 type Root = ReturnType<typeof createRoot>;
 import { Modal, Notice } from 'obsidian';
 import { DaylightStore } from './store';
-import { EventInput, EventSnapshot, KEEP_PROJECT, validateEvent } from './event';
+import { EventInput, EventSnapshot, KEEP_PROJECT, parseReminderMinute, validateEvent } from './event';
 import { dateTime, isActive, isStatus, STATUS } from './model';
 import { submitOnCommandEnter } from './shortcuts';
 
 export function EventForm({ store, seed, close, snapshot }: { store: DaylightStore; seed: EventInput; close: () => void; snapshot?: EventSnapshot }) {
   useLanguage();
   const [input, setInput] = useState(seed), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [reminders, setReminders] = useState(seed.reminderMinutes?.map(String));
   const [confirmDelete, setConfirmDelete] = useState(false);
   const saving = useRef(false);
   const projects = store.items().filter(i => i.kind === 'project' && ((!i.archived && isActive(i)) || i.path === seed.projectPath));
-  const set = (key: keyof EventInput, value: string) => { setInput(prev => ({ ...prev, [key]: value })); setError(''); };
+  const set = (key: Exclude<keyof EventInput, 'reminderMinutes'>, value: string) => { setInput(prev => ({ ...prev, [key]: value })); setError(''); };
+  const changeReminders = (values: string[] | undefined) => { setReminders(values); setError(''); };
   const start = dateTime(input.start), end = dateTime(input.end);
   const rangeError = start !== null && end !== null && end <= start ? t("終了日時は開始日時より後にしてください。") : '';
   return <form className="daylight-app daylight-composer" onKeyDownCapture={e=>submitOnCommandEnter(e,saving.current||confirmDelete)} onSubmit={e => { void (async () => {
     e.preventDefault(); if (saving.current||confirmDelete) return;
-    try { validateEvent(input); } catch (e) { setError((e as Error).message); return; }
+    const changed = { ...input, reminderMinutes: reminders?.map(parseReminderMinute) };
+    try { validateEvent(changed); } catch (e) { setError((e as Error).message); return; }
     saving.current = true; setBusy(true); setError('');
     try {
-      if (snapshot) await store.updateEvent(snapshot,input); else await store.createEvent(input);
+      if (snapshot) await store.updateEvent(snapshot,changed); else await store.createEvent(changed);
       new Notice(snapshot ? t("予定を更新しました。") : t("予定を追加しました。")); close();
     }
     catch (e) { setError((e as Error).message); saving.current = false; setBusy(false); }
@@ -43,6 +46,26 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
         {!isStatus(input.status) && <option value={input.status}>{input.status || t("未設定")}</option>}
         {Object.entries(STATUS).map(([value,state]) => <option key={value} value={value}>{state.label}</option>)}</select></label>
     </div>
+    <fieldset className="daylight-reminder-fields">
+      <legend>{t("リマインダー")}</legend>
+      <label className="daylight-reminder-default">
+        <input type="checkbox" checked={reminders === undefined} onChange={e => changeReminders(e.currentTarget.checked ? undefined : [String(store.defaultReminderMinutes)])} />
+        {t("既定の時間を使う（{0}分前）", store.defaultReminderMinutes)}
+      </label>
+      {reminders && <>
+        {reminders.map((value, index) => <div className="daylight-reminder-row" key={index}>
+          <label>
+            <input type="number" min={0} step={1} inputMode="numeric" required value={value} aria-label={t("リマインダー{0}の開始何分前", index + 1)}
+              onInput={e => changeReminders(reminders.map((minute, i) => i === index ? e.currentTarget.value : minute))} />
+            {t("分前")}
+          </label>
+          <button type="button" aria-label={t("リマインダー{0}を削除", index + 1)}
+            onClick={() => changeReminders(reminders.filter((_, i) => i !== index))}>{t("削除")}</button>
+        </div>)}
+        {!reminders.length && <p>{t("この予定のリマインダーはオフです。")}</p>}
+        <button type="button" onClick={() => changeReminders([...reminders, ''])}>{t("リマインダーを追加")}</button>
+      </>}
+    </fieldset>
     {snapshot?.notes && <div className="daylight-existing-notes">{snapshot.notes}</div>}
     <label className="daylight-form-field"><span>{snapshot ? t("メモを追記") : t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>
     {error && <p className="daylight-error" role="alert">{error}</p>}

@@ -3,9 +3,23 @@ i18n.setLanguage('ja');
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { adjustRange, EventInput, rangeDateTimes, renderEvent, selectRange, validateEvent } from '../src/event';
+import { adjustRange, EventInput, rangeDateTimes, readReminderMinutes, renderEvent, selectRange, updateEventDocument, validateEvent } from '../src/event';
 
 const input: EventInput = { title: '研究ミーティング', start: '2026-11-06T09:03', end: '2026-11-06T10:17', status: 'todo', projectPath: '', memo: '' };
+
+test('events round-trip distinct reminder offsets, the default, and an explicit opt-out', () => {
+  const yaml = { parse: JSON.parse, stringify: JSON.stringify };
+  const template = '---\n{"tags":["event"]}\n---\n';
+  const created = renderEvent(template, { ...input, reminderMinutes: [10, 0, 60, 10] }, '', '2026-11-06', yaml);
+  const savedOffsets = (note: string) => readReminderMinutes(JSON.parse(note.split('\n')[1]).reminder_minutes);
+  assert.deepEqual(savedOffsets(created), [60, 10, 0]);
+  assert.deepEqual(savedOffsets(updateEventDocument(created, { ...input, reminderMinutes: [] }, null, yaml, '')), []);
+  assert.equal(savedOffsets(updateEventDocument(created, input, null, yaml, '')), undefined);
+  assert.equal(savedOffsets(template), undefined);
+  for (const minutes of [-1, 1.5, NaN, Infinity]) {
+    assert.throws(() => validateEvent({ ...input, reminderMinutes: [minutes] }));
+  }
+});
 test('drag selections snap outwards in thirty-minute increments in both directions', () => {
   assert.deepEqual(selectRange(543, 608), { start: 540, end: 630 });
   assert.deepEqual(selectRange(608, 543), { start: 540, end: 630 });
