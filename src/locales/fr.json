@@ -257,9 +257,5 @@
   "＋ セッションを追加": "＋ Ajouter une session",
   "セッション{0}を削除": "Supprimer la session {0}",
   "セッション{0}の開始": "Début de la session {0}",
-  "セッション{0}の終了": "Fin de la session {0}",
-  "詳細を開く": "Ouvrir les détails",
-  "新しいタブで開く": "Ouvrir dans un nouvel onglet",
-  "親タスクから外す": "Détacher de la tâche parente",
-  "ドロップして親タスクから外す": "Déposer pour détacher de la tâche parente"
+  "セッション{0}の終了": "Fin de la session {0}"
 }

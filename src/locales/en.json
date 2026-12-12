@@ -257,9 +257,5 @@
   "＋ セッションを追加": "＋ Add session",
   "セッション{0}を削除": "Delete session {0}",
   "セッション{0}の開始": "Session {0} start",
-  "セッション{0}の終了": "Session {0} end",
-  "詳細を開く": "Open details",
-  "新しいタブで開く": "Open in new tab",
-  "親タスクから外す": "Remove from parent task",
-  "ドロップして親タスクから外す": "Drop to remove from parent task"
+  "セッション{0}の終了": "Session {0} end"
 }

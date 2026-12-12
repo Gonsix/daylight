@@ -239,7 +239,7 @@ function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore
             {([['day', t("選択日")], ['ongoing', t("進行中")], ['unscheduled', t("予定日未定")], ['all', t("すべて")]] as const).map(([id, label]) =>
               <button role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} key={id} onClick={() => setTab(id)}>{id === 'day' && day === dayKey(now) ? t("今日") : label}</button>)}
           </div>
-          <Kanban items={boardTasks} allItems={items} store={store} onSelect={select} onDelete={item => openDeleteNoteModal(store,item,() => { if (selected === item.path) close(); })} onAddTask={status=>openTaskModal(store,tab === 'unscheduled' ? '' : day,project ?? '',status)} />
+          <Kanban items={boardTasks} allItems={items} store={store} onSelect={select} onAddTask={status=>openTaskModal(store,tab === 'unscheduled' ? '' : day,project ?? '',status)} />
         </section>
         {invalid.length > 0 && <section className="daylight-panel daylight-unscheduled"><div className="daylight-section-head"><h2>{t("日時の確認")}</h2><span className="daylight-count">{invalid.length}</span></div>
           {invalid.map(i => <button key={i.path} className="daylight-schedule-warning" onClick={e => select(i.path, e)}><Icon name={i.kind} /><span>{i.title}</span></button>)}</section>}
