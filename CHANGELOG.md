@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Simplify the event reminder editor with a single on/off switch and a visible default reminder time.
+- Keep custom reminder times when reminders are off, so they return when reminders are enabled again.
+- Use a red trash icon for removing individual reminders and focus the new time field when adding one.
+
 ## 0.4.9
 
 - Add event reminders with a configurable default and multiple reminder times per event.
