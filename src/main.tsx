@@ -12,17 +12,18 @@ import { DEFAULT_ROOT, storageRoot } from './storage';
 import { DEFAULT_REMINDER_MINUTES, isReminderMinute, parseReminderMinute } from './event';
 import { startEventReminders } from './reminders';
 import { isReminderTone, REMINDER_TONES, ReminderSound, type ReminderTone } from './reminder-sound';
+import { applyThemeAttribute, bindThemeAttribute, DEFAULT_THEME, isTheme, parseTheme, setTheme, THEMES, themeLabel, type ThemeId } from './theme';
 
 const timerHost = window;
 
 const VIEW_TYPE = 'daylight';
 interface DaylightSettings {
-  openOnStartup: boolean; rootFolder: string; sortOrderGap: number; language: Language;
+  openOnStartup: boolean; rootFolder: string; sortOrderGap: number; language: Language; theme: ThemeId;
   defaultReminderMinutes: number; reminderSound: boolean;
   reminderTone: ReminderTone; reminderVolume: number;
 }
 const DEFAULT_SETTINGS: DaylightSettings = {
-  openOnStartup: false, rootFolder: DEFAULT_ROOT, sortOrderGap: 10000, language: DEFAULT_LANGUAGE,
+  openOnStartup: false, rootFolder: DEFAULT_ROOT, sortOrderGap: 10000, language: DEFAULT_LANGUAGE, theme: DEFAULT_THEME,
   defaultReminderMinutes: DEFAULT_REMINDER_MINUTES, reminderSound: true,
   reminderTone: 'original', reminderVolume: 100,
 };
@@ -30,9 +31,11 @@ const DEFAULT_SETTINGS: DaylightSettings = {
 class DaylightSettingTab extends PluginSettingTab {
   constructor(private dashboard: DaylightPlugin) { super(dashboard.app, dashboard); }
   private soundPreferenceSave = Promise.resolve();
+  private themeSave = Promise.resolve();
   getSettingDefinitions() {
     return [
       { name: translate(this.dashboard.settings.language, 'language'), desc: '', render: (setting: Setting) => this.renderLanguage(setting) },
+      { name: t("テーマ"), desc: t("Daylightの配色テーマを選択します。"), render: (setting: Setting) => this.renderTheme(setting) },
       { name: t("Daylightフォルダの配置場所"), desc: t("Vault内の配置場所です。保存するとタスク・予定・プロジェクト・テンプレートをまとめて移動します。例: Daylight / etc/Daylight"), render: (setting: Setting) => this.renderRoot(setting) },
       { name: t("ソートオーダーの間隔"), desc: t("新規タスクや状態を変更したタスクを末尾に追加するときの間隔です。1以上の整数を指定してください。既存の順序は変更しません。"), render: (setting: Setting) => this.renderGap(setting) },
       { name: t("起動時にDaylightを開く"), desc: t("Obsidianの起動後、専用タブをホーム画面として表示します。開いているノートは保持します。HearthやHomepageの起動時表示はオフにしてください。"), render: (setting: Setting) => this.renderStartup(setting) },
@@ -52,6 +55,39 @@ class DaylightSettingTab extends PluginSettingTab {
   private refresh() {
     if (requireApiVersion('1.13.0')) this.update();
     else this.display();
+  }
+  private renderTheme(setting: Setting) {
+    const theme = this.dashboard.settings.theme;
+    let previewEl: HTMLDivElement | null = null;
+    if (typeof setting.controlEl?.createDiv === 'function') {
+      previewEl = setting.controlEl.createDiv({ cls: 'daylight-theme-preview', attr: { 'aria-hidden': 'true' } });
+      applyThemeAttribute(previewEl, theme);
+      for (const role of ['is-surface', 'is-text', 'is-accent', 'is-todo', 'is-ongoing', 'is-done']) {
+        previewEl.createSpan({ cls: `daylight-theme-swatch ${role}` });
+      }
+    }
+    setting.addDropdown(dropdown => {
+      dropdown.selectEl.setAttribute('data-daylight-setting', 'theme');
+      dropdown.selectEl.setAttribute('aria-label', t("テーマ"));
+      for (const id of THEMES) dropdown.addOption(id, themeLabel(id));
+      dropdown.setValue(theme).onChange(value => {
+        if (!isTheme(value)) return;
+        this.themeSave = this.themeSave.then(async () => {
+          const previous = this.dashboard.settings.theme;
+          this.dashboard.settings.theme = value;
+          if (previewEl) applyThemeAttribute(previewEl, value);
+          try {
+            await this.dashboard.saveSettings();
+          } catch {
+            this.dashboard.settings.theme = previous;
+            dropdown.setValue(previous);
+            if (previewEl) applyThemeAttribute(previewEl, previous);
+            new Notice(t("設定を保存できませんでした。"));
+          }
+        });
+        return this.themeSave;
+      });
+    });
   }
   private renderLanguage(setting: Setting) {
     const language = this.dashboard.settings.language;
@@ -199,21 +235,28 @@ function render(root: Root, store: DaylightStore, date: string | null = null) {
 }
 class DaylightView extends ItemView {
   private root: Root | null = null;
+  private stopTheme: (() => void) | null = null;
   constructor(leaf: WorkspaceLeaf, private store: DaylightStore) { super(leaf); }
   getViewType() { return VIEW_TYPE; }
   getDisplayText() { return 'Daylight'; }
   getIcon() { return DAYLIGHT_ICON; }
   async onOpen() {
     this.contentEl.empty(); this.contentEl.addClass('daylight-host');
+    this.stopTheme = bindThemeAttribute(this.contentEl, this.store.theme);
     this.root = createRoot(this.contentEl); render(this.root, this.store);
   }
-  async onClose() { this.root?.unmount(); this.root = null; }
+  async onClose() { this.stopTheme?.(); this.stopTheme = null; this.root?.unmount(); this.root = null; }
 }
 class DaylightEmbed extends MarkdownRenderChild {
   private root: Root | null = null;
+  private stopTheme: (() => void) | null = null;
   constructor(el: HTMLElement, private store: DaylightStore, private date: string | null) { super(el); }
-  onload() { this.containerEl.addClass('daylight-host', 'daylight-embed'); this.root = createRoot(this.containerEl); render(this.root, this.store, this.date); }
-  onunload() { this.root?.unmount(); this.root = null; }
+  onload() {
+    this.containerEl.addClass('daylight-host', 'daylight-embed');
+    this.stopTheme = bindThemeAttribute(this.containerEl, this.store.theme);
+    this.root = createRoot(this.containerEl); render(this.root, this.store, this.date);
+  }
+  onunload() { this.stopTheme?.(); this.stopTheme = null; this.root?.unmount(); this.root = null; }
 }
 export default class DaylightPlugin extends Plugin {
   store!: DaylightStore;
@@ -229,6 +272,7 @@ export default class DaylightPlugin extends Plugin {
       rootFolder: typeof saved.rootFolder === 'string' ? storageRoot(saved.rootFolder) : DEFAULT_SETTINGS.rootFolder,
       sortOrderGap: typeof saved.sortOrderGap === 'number' && Number.isSafeInteger(saved.sortOrderGap) && saved.sortOrderGap > 0 ? saved.sortOrderGap : DEFAULT_SETTINGS.sortOrderGap,
       language: parseLanguage(saved.language),
+      theme: parseTheme(saved.theme),
       defaultReminderMinutes: isReminderMinute(saved.defaultReminderMinutes) ? saved.defaultReminderMinutes : DEFAULT_SETTINGS.defaultReminderMinutes,
       reminderSound: typeof saved.reminderSound === 'boolean' ? saved.reminderSound : DEFAULT_SETTINGS.reminderSound,
       reminderTone: isReminderTone(saved.reminderTone) ? saved.reminderTone : DEFAULT_SETTINGS.reminderTone,
@@ -237,10 +281,12 @@ export default class DaylightPlugin extends Plugin {
     };
     if (saved && Object.hasOwn(saved,'enableKanban')) await this.saveData(this.settings);
     setLanguage(this.settings.language);
+    setTheme(this.settings.theme);
     this.addSettingTab(new DaylightSettingTab(this));
     this.store = new DaylightStore(this.app, this, this.settings.rootFolder);
     this.store.sortOrderGap = this.settings.sortOrderGap;
     this.store.language = this.settings.language;
+    this.store.theme = this.settings.theme;
     this.store.defaultReminderMinutes = this.settings.defaultReminderMinutes;
     setLanguage(this.settings.language);
     const audioWindows = new WeakSet<Window>();
@@ -339,8 +385,10 @@ export default class DaylightPlugin extends Plugin {
     await this.saveData(this.settings);
     this.store.sortOrderGap = this.settings.sortOrderGap;
     this.store.language = this.settings.language;
+    this.store.theme = this.settings.theme;
     this.store.defaultReminderMinutes = this.settings.defaultReminderMinutes;
     setLanguage(this.settings.language);
+    setTheme(this.settings.theme);
     if (this.openCommand) this.openCommand.name = t("ダッシュボードを新しいタブで開く");
     this.store.invalidate();
   }

@@ -309,3 +309,67 @@ test('subtask rows detach outside card centres, re-parent on valid centres and c
   const actions=(item:Item)=>module.exports.cardMenuEntries(item,true).map(e=>e.action);
   assert.ok(actions(child).includes('detach'));assert.ok(!actions(base).includes('detach'));
 });
+
+test('Daylight views and forms emit active theme attributes and CSS token status colors', async () => {
+  const result = await build({
+    entryPoints: ['src/Daylight.tsx', 'src/CreateModal.tsx', 'src/EventModal.tsx', 'src/DeleteNoteModal.tsx'],
+    outdir: 'unused',
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    external: ['./i18n', 'obsidian', 'preact', 'preact/*'],
+  });
+  const require = createRequire(path.join(process.cwd(), 'package.json'));
+  const modules = result.outputFiles.map(output => {
+    const module = { exports: {} as any };
+    vm.runInNewContext(output.text, {
+      module,
+      exports: module.exports,
+      require: (id: string) => id === './i18n' ? i18n : id === 'obsidian' ? { Notice: class {}, Modal: class {}, parseYaml: JSON.parse, stringifyYaml: JSON.stringify } : uiRequire(id, require),
+      Intl,
+      Date,
+      console,
+    });
+    return module.exports;
+  });
+  const get = (name: string) => modules.find(module => module[name])[name];
+  const base: Item = {
+    path: 'notes/T.md',
+    title: 'タスク',
+    kind: 'task',
+    status: 'on_going',
+    targetDate: '2026-11-06',
+    start: dateTime('2026-11-06T09:00:00'),
+    end: dateTime('2026-11-06T10:00:00'),
+    due: null,
+    projectPath: null,
+    projectLabel: '',
+    archived: false,
+  };
+  const child: Item = { ...base, path: 'notes/C.md', title: '子タスク', status: 'done', parentTaskPath: base.path };
+  const eventProps = { seed: { title: '', start: '2026-11-13T09:00', end: '2026-11-13T10:00', status: 'todo', projectPath: '', memo: '' }, close: () => {} };
+
+  for (const theme of ['default', 'gruvbox-black', 'gruvbox-material-black'] as const) {
+    const loadingStore = { subscribe: () => () => {}, snapshot: () => 1, language: 'ja', theme, isReady: () => false, items: () => [] };
+    const loadingHtml = renderToStaticMarkup<any>(React.createElement(get('Daylight'), { store: loadingStore, initialDate: '2026-11-06' }));
+    assert.ok(loadingHtml.includes(`data-daylight-theme="${theme}"`), `${theme} loading missing theme attr`);
+
+    const store = { subscribe: () => () => {}, snapshot: () => 1, language: 'ja', theme, defaultReminderMinutes: 10, items: () => [base, child] };
+    const html = renderToStaticMarkup<any>(React.createElement(get('Daylight'), { store, initialDate: '2026-11-06' }));
+    assert.ok(html.includes(`data-daylight-theme="${theme}"`), `${theme} dashboard missing theme attr`);
+    assert.ok(html.includes('--daylight-state:var(--daylight-status-on-going)'), 'slot/select should use status CSS token');
+    assert.ok(html.includes('--daylight-state:var(--daylight-kanban-todo)'), 'kanban column should use kanban CSS token');
+    assert.ok(html.includes('--daylight-child-state:var(--daylight-kanban-done)'), 'child status should use kanban CSS token');
+    assert.doesNotMatch(html, /--daylight-(?:state|child-state):#[0-9a-fA-F]+/);
+
+    const createHtml = renderToStaticMarkup<any>(React.createElement(get('CreateForm'), { store, kind: 'task', close: () => {} }));
+    assert.ok(createHtml.includes(`data-daylight-theme="${theme}"`), `${theme} CreateForm missing theme attr`);
+
+    const eventHtml = renderToStaticMarkup<any>(React.createElement(get('EventForm'), { ...eventProps, store }));
+    assert.ok(eventHtml.includes(`data-daylight-theme="${theme}"`), `${theme} EventForm missing theme attr`);
+
+    const deleteHtml = renderToStaticMarkup<any>(React.createElement(get('DeleteNoteForm'), { store, item: base, snapshot: { path: base.path, kind: 'task', content: '' }, close: () => {}, onDeleted: () => {} }));
+    assert.ok(deleteHtml.includes(`data-daylight-theme="${theme}"`), `${theme} DeleteNoteForm missing theme attr`);
+  }
+});

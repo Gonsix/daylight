@@ -7,6 +7,7 @@ import { DaylightStore } from './store';
 import { EventInput, EventSnapshot, KEEP_PROJECT, MINUTE_MS, isReminderMinute, validateEvent } from './event';
 import { dateTime, dayKey, isActive, isStatus, STATUS, timeLabel } from './model';
 import { submitOnCommandEnter } from './shortcuts';
+import { bindThemeAttribute, getTheme, useTheme } from './theme';
 
 function trashIcon(element: HTMLSpanElement | null) {
   if (element) setIcon(element, 'trash-2');
@@ -32,6 +33,8 @@ function reminderLead(minutes: number): string {
 
 export function EventForm({ store, seed, close, snapshot }: { store: DaylightStore; seed: EventInput; close: () => void; snapshot?: EventSnapshot }) {
   useLanguage();
+  const activeTheme = useTheme();
+  const theme = store.theme ?? activeTheme;
   const [input, setInput] = useState(seed), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [remindersEnabled, setRemindersEnabled] = useState(seed.remindersEnabled !== false && seed.reminderMinutes?.length !== 0);
   const [reminders, setReminders] = useState<(number | null)[] | undefined>(seed.reminderMinutes?.length ? seed.reminderMinutes : undefined);
@@ -52,7 +55,7 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
   }, [reminderRows.length, remindersEnabled]);
   const start = dateTime(input.start), end = dateTime(input.end);
   const rangeError = start !== null && end !== null && end <= start ? t("終了日時は開始日時より後にしてください。") : '';
-  return <form className="daylight-app daylight-composer" onKeyDownCapture={e=>submitOnCommandEnter(e,saving.current||confirmDelete)} onSubmit={e => { void (async () => {
+  return <form className="daylight-app daylight-composer" data-daylight-theme={theme} onKeyDownCapture={e=>submitOnCommandEnter(e,saving.current||confirmDelete)} onSubmit={e => { void (async () => {
     e.preventDefault(); if (saving.current||confirmDelete) return;
     const minutes = reminders?.map(value => value ?? NaN);
     const changed = { ...input, remindersEnabled, reminderMinutes: remindersEnabled ? minutes : minutes?.filter(isReminderMinute) };
@@ -139,20 +142,22 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
 class EventModal extends Modal {
   private root: Root | null = null;
   private stopLanguage: (() => void) | null = null;
+  private stopTheme: (() => void) | null = null;
   constructor(private store: DaylightStore, private seed?: EventInput, private path?: string) { super(store.app); }
   async onOpen() {
     this.setTitle(this.path ? t("予定を編集") : t("予定を追加"));
     this.stopLanguage = subscribeLanguage(() => { this.setTitle(this.path ? t("予定を編集") : t("予定を追加")); }); this.modalEl.addClass('daylight-event-modal');
+    this.stopTheme = bindThemeAttribute(this.modalEl, this.store.theme ?? getTheme());
     this.root = createRoot(this.contentEl);
     if (this.path) {
       this.root.render(<p className="daylight-event-loading">{t("読み込み中…")}</p>);
       try {
         const snapshot = await this.store.loadEvent(this.path);
         this.root?.render(<EventForm store={this.store} seed={snapshot.input} snapshot={snapshot} close={() => this.close()} />);
-      } catch (e) { this.root?.render(<div className="daylight-app daylight-composer"><p className="daylight-error" role="alert">{(e as Error).message}</p><button onClick={() => this.close()}>{t("閉じる")}</button></div>); }
+      } catch (e) { this.root?.render(<div className="daylight-app daylight-composer" data-daylight-theme={this.store.theme ?? getTheme()}><p className="daylight-error" role="alert">{(e as Error).message}</p><button onClick={() => this.close()}>{t("閉じる")}</button></div>); }
     } else if (this.seed) this.root.render(<EventForm store={this.store} seed={this.seed} close={() => this.close()} />);
   }
-  onClose() { this.stopLanguage?.(); this.stopLanguage = null; this.root?.unmount(); this.root = null; this.contentEl.empty(); }
+  onClose() { this.stopTheme?.(); this.stopTheme = null; this.stopLanguage?.(); this.stopLanguage = null; this.root?.unmount(); this.root = null; this.contentEl.empty(); }
 }
 export function openEventModal(store: DaylightStore, range: { start: string; end: string }, projectPath = '') {
   new EventModal(store, { ...range, projectPath, title: '', status: 'todo', memo: '' }).open();

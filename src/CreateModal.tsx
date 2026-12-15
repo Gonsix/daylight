@@ -7,11 +7,14 @@ import { DaylightStore } from './store';
 import { ProjectInput, TaskInput, projectValues, taskValues } from './create';
 import { isActive, STATUS, Status } from './model';
 import { submitOnCommandEnter } from './shortcuts';
+import { bindThemeAttribute, getTheme, useTheme } from './theme';
 
 export function CreateForm({ store, kind, day = '', projectPath = '', initialStatus = 'todo', close }: {
   store: DaylightStore; kind: 'task' | 'project'; day?: string; projectPath?: string; initialStatus?: Status; close: () => void;
 }) {
   useLanguage();
+  const activeTheme = useTheme();
+  const theme = store.theme ?? activeTheme;
   const [task, setTask] = useState<TaskInput>({ title: '', status: initialStatus, targetDate: day, start: '', end: '', due: '', projectPath, parentPath: '', memo: '' });
   const [project, setProject] = useState<ProjectInput>({ title: '', status: 'todo', parentPath: '', workingFolder: '', goal: '', memo: '' });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -28,7 +31,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
   const field = (key: keyof TaskInput | keyof ProjectInput, label: string, type = 'text') =>
     <label className="daylight-form-field"><span>{label}</span><input type={type} step={type === 'datetime-local' ? 60 : undefined}
       value={String((input as unknown as Record<string,string>)[key] ?? '')} onChange={e => set(key,e.currentTarget.value)} /></label>;
-  return <form className="daylight-app daylight-composer" onKeyDownCapture={e => submitOnCommandEnter(e,saving.current)} onSubmit={e => { void (async () => {
+  return <form className="daylight-app daylight-composer" data-daylight-theme={theme} onKeyDownCapture={e => submitOnCommandEnter(e,saving.current)} onSubmit={e => { void (async () => {
     e.preventDefault(); if (saving.current) return;
     try { if (isTask) taskValues(task); else projectValues(project); }
     catch (e) { setError((e as Error).message); return; }
@@ -71,15 +74,17 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
 class CreateModal extends Modal {
   private root: Root | null = null;
   private stopLanguage: (() => void) | null = null;
+  private stopTheme: (() => void) | null = null;
   constructor(private store: DaylightStore, private kind: 'task' | 'project', private day = '', private projectPath = '', private initialStatus: Status = 'todo') { super(store.app); }
   onOpen() {
     this.setTitle(this.kind === 'task' ? t("タスクを追加") : t("プロジェクトを追加"));
     this.stopLanguage = subscribeLanguage(() => { this.setTitle(this.kind === 'task' ? t("タスクを追加") : t("プロジェクトを追加")); });
     this.modalEl.addClass('daylight-event-modal');
+    this.stopTheme = bindThemeAttribute(this.modalEl, this.store.theme ?? getTheme());
     this.root = createRoot(this.contentEl);
     this.root.render(<CreateForm store={this.store} kind={this.kind} day={this.day} projectPath={this.projectPath} initialStatus={this.initialStatus} close={() => this.close()} />);
   }
-  onClose() { this.stopLanguage?.(); this.stopLanguage = null; this.root?.unmount(); this.root = null; this.contentEl.empty(); }
+  onClose() { this.stopTheme?.(); this.stopTheme = null; this.stopLanguage?.(); this.stopLanguage = null; this.root?.unmount(); this.root = null; this.contentEl.empty(); }
 }
 export function openTaskModal(store: DaylightStore, day: string, projectPath = '', initialStatus: Status = 'todo') { new CreateModal(store,'task',day,projectPath,initialStatus).open(); }
 export function openProjectModal(store: DaylightStore) { new CreateModal(store,'project').open(); }

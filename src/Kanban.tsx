@@ -8,7 +8,14 @@ import { DaylightStore } from './store';
 import { orderedTasks } from './order';
 import { carryovers, completedTasks, dayKey, filterTasks, isStatus, Item, itemSessions, localTimestamp, STATUS, Status, TaskTab, timeLabel } from './model';
 
-const kanbanColor = (status:string) => status === 'todo' ? '#3fb950' : status === 'on_going' ? '#d29922' : status === 'done' ? '#a371f7' : isStatus(status) ? STATUS[status].color : '#94a3b8';
+const KANBAN_VAR: Record<Status, string> = {
+  todo: 'var(--daylight-kanban-todo)',
+  on_going: 'var(--daylight-kanban-on-going)',
+  done: 'var(--daylight-kanban-done)',
+  on_hold: 'var(--daylight-kanban-on-hold)',
+  cancelled: 'var(--daylight-kanban-cancelled)',
+};
+const kanbanColor = (status: string) => isStatus(status) ? KANBAN_VAR[status] : 'var(--daylight-status-unknown)';
 
 function CompletedIcon() {
   useLanguage();

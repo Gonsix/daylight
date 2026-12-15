@@ -9,6 +9,7 @@ import { mergeTaskProperties, PropertyChanges, TaskSnapshot, taskDocument } from
 import { isFrontmatterRunning, isTaskRunning, pauseWork, recordWorkStatus } from './execution';
 import { TaskInput, ProjectInput, taskValues, projectValues, renderCreatedNote, validateTitle } from './create';
 import { DEFAULT_LANGUAGE, Language } from './i18n';
+import { DEFAULT_THEME, type ThemeId } from './theme';
 
 const timerHost = window;
 
@@ -31,6 +32,7 @@ export class DaylightStore {
   sortOrderGap = 10000;
   defaultReminderMinutes = DEFAULT_REMINDER_MINUTES;
   language: Language = DEFAULT_LANGUAGE;
+  theme: ThemeId = DEFAULT_THEME;
   constructor(public app: App, plugin: Plugin, root = 'Daylight') {
     this.storage = new DaylightStorage(app,root);
     const notify = () => {

@@ -87,7 +87,52 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
     return text.join('');
   };
   vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,window:win,createFragment,console:{...console,error:(...args:any[])=>registrations.errors.push(args)},Intl,Date,setTimeout,clearTimeout,
-    require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder,Platform:{isMacOS:macOS},requireApiVersion:()=>modernSettings,addIcon:()=>{},Plugin,PluginSettingTab:class { update(){registrations.settingsUpdated=(registrations.settingsUpdated??0)+1;} containerEl:any; constructor(..._args:any[]){} },Setting:class { private name = ''; setName(name:string){this.name=name;(registrations.settingNames??=[]).push(name);return this;} setDesc(){return this;} addText(){return this;} addButton(){return this;} addToggle(){return this;} addSlider(){return this;} addDropdown(callback:any){if(this.name===i18n.t("通知音の種類"))return this;const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;} },Notice,Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
+    require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder,Platform:{isMacOS:macOS},requireApiVersion:()=>modernSettings,addIcon:()=>{},Plugin,PluginSettingTab:class { update(){registrations.settingsUpdated=(registrations.settingsUpdated??0)+1;} containerEl:any; constructor(..._args:any[]){} },Setting:class {
+      private name = '';
+      controlEl = {
+        createDiv: (opts?: { cls?: string; attr?: Record<string, string> }) => {
+          const attrs: Record<string, string> = { ...(opts?.attr ?? {}) };
+          const spans: { cls?: string }[] = [];
+          const el = {
+            cls: opts?.cls,
+            attrs,
+            spans,
+            setAttribute: (k: string, v: string) => { attrs[k] = v; },
+            getAttribute: (k: string) => attrs[k] ?? null,
+            createSpan: (spanOpts?: { cls?: string }) => {
+              const span = { cls: spanOpts?.cls };
+              spans.push(span);
+              return span;
+            },
+          };
+          if (opts?.cls?.includes('daylight-theme-preview')) registrations.themePreview = el;
+          return el;
+        },
+      };
+      setName(name:string){this.name=name;(registrations.settingNames??=[]).push(name);return this;}
+      setDesc(){return this;}
+      addText(){return this;}
+      addButton(){return this;}
+      addToggle(){return this;}
+      addSlider(){return this;}
+      addDropdown(callback:any){
+        if(this.name===i18n.t("通知音の種類"))return this;
+        if(this.name===i18n.t("テーマ")){
+          const attrs: Record<string, string> = {};
+          registrations.themeOptions={};
+          registrations.themeDropdownAttrs=attrs;
+          const dropdown={
+            selectEl:{replaceChildren:()=>{registrations.themeOptions={};},setAttribute:(k:string,v:string)=>{attrs[k]=v;}},
+            addOption:(value:string,label:string)=>{registrations.themeOptions[value]=label;return dropdown;},
+            setValue:(value:string)=>{registrations.selectedTheme=value;return dropdown;},
+            onChange:(handler:any)=>{registrations.changeTheme=handler;return dropdown;},
+          };
+          callback(dropdown);
+          return this;
+        }
+        const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;
+      }
+    },Notice,Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
   const plugin=new module.exports.default();
   plugin.app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{on:()=>({}),iterateAllLeaves:(callback:any)=>{for(const container of registrations.windowContainers??[])callback({getContainer:()=>container});},onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:(arg?:any)=>{registrations.leafArgs.push(arg);const leaf:any={setViewState:async(state:any)=>{registrations.opened=state;registrations.openedLeaves.push({leaf,state});}};return leaf;},revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;registrations.revealedLeaves.push(leaf);}}};
   await plugin.onload();
@@ -434,4 +479,67 @@ test('ribbon icon reuses dashboard in current window, opens a new tab from anoth
   assert.equal(registrations.openedLeaves.length, 3);
   assert.equal(registrations.revealedLeaves[2], registrations.openedLeaves[1].leaf);
   assert.equal(registrations.revealedLeaves[3], registrations.openedLeaves[2].leaf);
+});
+
+test('theme defaults to default, persists, restores from settings, and falls back for invalid values', async () => {
+  const first = await loadPlugin();
+  assert.equal(first.plugin.settings.theme, 'default');
+  assert.equal(first.plugin.store.theme, 'default');
+
+  first.plugin.settings.theme = 'gruvbox-black';
+  await first.plugin.saveSettings();
+  assert.equal(first.registrations.saved.theme, 'gruvbox-black');
+  assert.equal(first.plugin.store.theme, 'gruvbox-black');
+
+  const restored = await loadPlugin(first.registrations.saved);
+  assert.equal(restored.plugin.settings.theme, 'gruvbox-black');
+  assert.equal(restored.plugin.store.theme, 'gruvbox-black');
+
+  first.plugin.settings.theme = 'gruvbox-material-black';
+  await first.plugin.saveSettings();
+  const restoredMaterial = await loadPlugin(first.registrations.saved);
+  assert.equal(restoredMaterial.plugin.settings.theme, 'gruvbox-material-black');
+  assert.equal(restoredMaterial.plugin.store.theme, 'gruvbox-material-black');
+
+  for (const saved of [{ theme: 'unknown' }, { theme: 42 }, { theme: '__proto__' }, []]) {
+    const invalid = await loadPlugin(saved);
+    assert.equal(invalid.plugin.settings.theme, 'default');
+    assert.equal(invalid.plugin.store.theme, 'default');
+  }
+});
+
+test('theme setting renders swatch preview, persists changes, localizes default label, and rolls back on save failure', async () => {
+  const { plugin, registrations } = await loadPlugin();
+  const tab = registrations.settingsTab;
+  assert.ok(tab.getSettingDefinitions().some(({ name }: { name: string }) => name === 'Theme'));
+
+  tab.containerEl = { empty() {} };
+  tab.display();
+
+  assert.deepEqual(Object.keys(registrations.themeOptions), ['default', 'gruvbox-black', 'gruvbox-material-black']);
+  assert.equal(registrations.themeOptions.default, 'Default');
+  assert.equal(registrations.themeOptions['gruvbox-black'], 'GruvBox (Black)');
+  assert.equal(registrations.themeOptions['gruvbox-material-black'], 'GruvBox Material (Black)');
+  assert.equal(registrations.selectedTheme, 'default');
+  assert.equal(registrations.themeDropdownAttrs['data-daylight-setting'], 'theme');
+  assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'default');
+  assert.equal(registrations.themePreview.spans.length, 6);
+
+  await registrations.changeTheme('gruvbox-black');
+  assert.equal(plugin.settings.theme, 'gruvbox-black');
+  assert.equal(plugin.store.theme, 'gruvbox-black');
+  assert.equal(registrations.saved.theme, 'gruvbox-black');
+  assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'gruvbox-black');
+
+  await registrations.changeLanguage('ja');
+  assert.ok(registrations.settingNames.includes('テーマ'));
+  assert.equal(registrations.themeOptions.default, 'デフォルト');
+
+  plugin.saveData = async () => { throw new Error('save failed'); };
+  await registrations.changeTheme('gruvbox-material-black');
+  assert.equal(plugin.settings.theme, 'gruvbox-black');
+  assert.equal(plugin.store.theme, 'gruvbox-black');
+  assert.equal(registrations.selectedTheme, 'gruvbox-black');
+  assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'gruvbox-black');
+  assert.ok(registrations.notices.length > 0);
 });

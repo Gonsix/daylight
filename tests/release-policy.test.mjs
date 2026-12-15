@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { reviewReleasePolicy } from '../scripts/release-policy.mjs';
 
 test('release policy rejects literal script creation including the former renderer resource loader', () => {
@@ -19,4 +20,9 @@ test('release policy rejects dynamic evaluation and flagged CSS without matching
   assert.ok(reviewReleasePolicy('', '.x { padding: 0 !important; }').length);
   assert.ok(reviewReleasePolicy('', '.x { clip-path: inset(50%); }').length);
   assert.deepEqual(reviewReleasePolicy('// createElement("script")', '/* !important */ .x { overflow: hidden; left: -10000px; }'), []);
+});
+
+test('styles.css passes release policy', async () => {
+  const css = await readFile('styles.css', 'utf8');
+  assert.deepEqual(reviewReleasePolicy('', css), []);
 });

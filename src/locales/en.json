@@ -285,5 +285,8 @@
   "詳細を開く": "Open details",
   "新しいタブで開く": "Open in new tab",
   "親タスクから外す": "Remove from parent task",
-  "ドロップして親タスクから外す": "Drop to remove from parent task"
+  "ドロップして親タスクから外す": "Drop to remove from parent task",
+  "テーマ": "Theme",
+  "Daylightの配色テーマを選択します。": "Choose the color theme for Daylight.",
+  "デフォルト": "Default"
 }

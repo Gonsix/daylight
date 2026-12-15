@@ -285,5 +285,8 @@
   "詳細を開く": "Ouvrir les détails",
   "新しいタブで開く": "Ouvrir dans un nouvel onglet",
   "親タスクから外す": "Détacher de la tâche parente",
-  "ドロップして親タスクから外す": "Déposer pour détacher de la tâche parente"
+  "ドロップして親タスクから外す": "Déposer pour détacher de la tâche parente",
+  "テーマ": "Thème",
+  "Daylightの配色テーマを選択します。": "Choisissez le thème de couleur de Daylight.",
+  "デフォルト": "Par défaut"
 }

@@ -285,5 +285,8 @@
   "詳細を開く": "Details öffnen",
   "新しいタブで開く": "In neuem Tab öffnen",
   "親タスクから外す": "Von übergeordneter Aufgabe lösen",
-  "ドロップして親タスクから外す": "Ablegen, um von der übergeordneten Aufgabe zu lösen"
+  "ドロップして親タスクから外す": "Ablegen, um von der übergeordneten Aufgabe zu lösen",
+  "テーマ": "Theme",
+  "Daylightの配色テーマを選択します。": "Wähle das Farbschema für Daylight.",
+  "デフォルト": "Standard"
 }

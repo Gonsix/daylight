@@ -1,0 +1,118 @@
+import { useSyncExternalStore } from 'preact/compat';
+import { t, type MessageKey } from './i18n';
+
+export type ThemeAppearance = 'auto' | 'dark' | 'light';
+
+export interface ThemeDefinition {
+  readonly labelKey?: MessageKey;
+  readonly label?: string;
+  readonly appearance: ThemeAppearance;
+}
+
+/**
+ * Registered Daylight themes.
+ *
+ * To add a new theme:
+ * 1. Register an entry in `THEME_INFO` below.
+ * 2. Add a matching `[data-daylight-theme="<id>"]` block in `styles.css` defining all `REQUIRED_THEME_TOKENS`.
+ * 3. Run `npm run validate` to verify token completeness and contrast ratios.
+ */
+export const THEME_INFO = {
+  default: { labelKey: 'デフォルト', appearance: 'auto' },
+  'gruvbox-black': { label: 'GruvBox (Black)', appearance: 'dark' },
+  'gruvbox-material-black': { label: 'GruvBox Material (Black)', appearance: 'dark' },
+} as const satisfies Record<string, ThemeDefinition>;
+
+export type ThemeId = keyof typeof THEME_INFO;
+export const THEMES = Object.keys(THEME_INFO) as ThemeId[];
+export const DEFAULT_THEME: ThemeId = 'default';
+export const THEME_ATTR = 'data-daylight-theme';
+
+export const REQUIRED_THEME_TOKENS = [
+  '--daylight-bg',
+  '--daylight-surface',
+  '--daylight-raised',
+  '--daylight-border',
+  '--daylight-text',
+  '--daylight-muted',
+  '--daylight-accent',
+  '--daylight-status-todo',
+  '--daylight-status-on-going',
+  '--daylight-status-done',
+  '--daylight-status-on-hold',
+  '--daylight-status-cancelled',
+  '--daylight-status-unknown',
+  '--daylight-status-ink-mix',
+  '--daylight-status-ink-base',
+  '--daylight-kanban-todo',
+  '--daylight-kanban-on-going',
+  '--daylight-kanban-done',
+  '--daylight-kanban-on-hold',
+  '--daylight-kanban-cancelled',
+  '--daylight-parent-target',
+  '--daylight-today',
+  '--daylight-now',
+  '--daylight-warning',
+  '--daylight-selection',
+  '--daylight-selection-bg',
+  '--daylight-selection-handle-border',
+  '--daylight-selection-button-bg',
+  '--daylight-selection-text',
+  '--daylight-primary-bg',
+  '--daylight-primary-border',
+  '--daylight-primary-text',
+  '--daylight-danger',
+  '--daylight-danger-strong',
+  '--daylight-danger-subtle',
+  '--daylight-switch-track',
+  '--daylight-switch-active',
+  '--daylight-switch-knob-active',
+  '--daylight-focus-ring',
+  '--daylight-embed-border',
+  '--daylight-hover-subtle',
+  '--daylight-shadow-lg',
+  '--daylight-shadow-sm',
+  '--daylight-shadow-drawer',
+] as const;
+
+let currentTheme: ThemeId = DEFAULT_THEME;
+const listeners = new Set<() => void>();
+
+export function isTheme(value: unknown): value is ThemeId {
+  return typeof value === 'string' && Object.hasOwn(THEME_INFO, value);
+}
+
+export function parseTheme(value: unknown): ThemeId {
+  return isTheme(value) ? value : DEFAULT_THEME;
+}
+
+export function themeLabel(id: ThemeId): string {
+  const info: ThemeDefinition = THEME_INFO[id];
+  return info.labelKey ? t(info.labelKey) : (info.label ?? id);
+}
+
+export const getTheme = (): ThemeId => currentTheme;
+
+export function setTheme(theme: ThemeId): void {
+  if (theme === currentTheme) return;
+  currentTheme = theme;
+  for (const listener of listeners) listener();
+}
+
+export function subscribeTheme(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+export function useTheme(): ThemeId {
+  return useSyncExternalStore(subscribeTheme, getTheme);
+}
+
+export function applyThemeAttribute(el: Pick<Element, 'setAttribute'>, theme: ThemeId = currentTheme): void {
+  el.setAttribute(THEME_ATTR, theme);
+}
+
+export function bindThemeAttribute(el: Pick<Element, 'setAttribute'>, initial: ThemeId = currentTheme): () => void {
+  applyThemeAttribute(el, initial);
+  return subscribeTheme(() => applyThemeAttribute(el, currentTheme));
+}

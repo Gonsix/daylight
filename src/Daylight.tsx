@@ -14,7 +14,8 @@ import { openDeleteNoteModal } from './DeleteNoteModal';
 import { Kanban, kanbanTasks } from './Kanban';
 import { TaskProperties } from './TaskProperties';
 import { submitOnCommandEnter } from './shortcuts';
-import { centeredScrollTop, dayKey, dayStart, hasSchedule, isActive, isStatus, Item, moveDay, STATUS, TaskTab, timeline, timelineCandidates, timeLabel } from './model';
+import { centeredScrollTop, dayKey, dayStart, hasSchedule, isActive, isStatus, Item, moveDay, STATUS, Status, TaskTab, timeline, timelineCandidates, timeLabel } from './model';
+import { useTheme, type ThemeId } from './theme';
 
 function Icon({ name, size = 16 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -28,7 +29,16 @@ function Icon({ name, size = 16 }: { name: string; size?: number }) {
   };
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name] ?? paths.task}</svg>;
 }
-const stateColor = (item: Item) => ({ '--daylight-state': isStatus(item.status) ? STATUS[item.status].color : '#94a3b8' } as CSSProperties);
+const STATUS_VAR: Record<Status, string> = {
+  todo: 'var(--daylight-status-todo)',
+  on_going: 'var(--daylight-status-on-going)',
+  done: 'var(--daylight-status-done)',
+  on_hold: 'var(--daylight-status-on-hold)',
+  cancelled: 'var(--daylight-status-cancelled)',
+};
+const stateColor = (item: Item) => ({
+  '--daylight-state': isStatus(item.status) ? STATUS_VAR[item.status] : 'var(--daylight-status-unknown)',
+} as CSSProperties);
 function StatusSelect({ item, store }: { item: Item; store: DaylightStore }) {
   useLanguage();
   const [busy, setBusy] = useState(false);
@@ -151,25 +161,29 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, revision, onRe
 
 const alwaysReady = () => true;
 
-function Loading({ language }: { language: Language }) {
+function Loading({ language, theme }: { language: Language; theme: ThemeId }) {
   useLanguage();
-  return <div className="daylight-app daylight-is-loading" role="status" aria-live="polite" aria-busy="true">
+  return <div className="daylight-app daylight-is-loading" data-daylight-theme={theme} role="status" aria-live="polite" aria-busy="true">
     <div className="daylight-loading"><span className="daylight-loading-spinner" aria-hidden="true" /><span>{translate(language, 'loading')}</span></div>
   </div>;
 }
 
 export function Daylight({ store, initialDate = null }: { store: DaylightStore; initialDate?: string | null }) {
   useLanguage();
+  const activeTheme = useTheme();
   const readySnapshot = store.isReady ?? alwaysReady;
   const ready = useSyncExternalStore(store.subscribe, readySnapshot);
   useSyncExternalStore(store.subscribe, store.snapshot);
   const language = store.language ?? DEFAULT_LANGUAGE;
-  if (!ready) return <Loading language={language} />;
+  const theme = store.theme ?? activeTheme;
+  if (!ready) return <Loading language={language} theme={theme} />;
   return <PreparedDashboard store={store} initialDate={initialDate} />;
 }
 
 function PreparedDashboard({ store, initialDate }: { store: DaylightStore; initialDate: string | null }) {
   useLanguage();
+  const activeTheme = useTheme();
+  const theme = store.theme ?? activeTheme;
   const [visible, setVisible] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -185,12 +199,14 @@ function PreparedDashboard({ store, initialDate }: { store: DaylightStore; initi
     <div className={visible ? '' : 'daylight-pending'} aria-hidden={!visible} inert={!visible}>
       <DaylightDashboard store={store} initialDate={initialDate} />
     </div>
-    {!visible && <div className="daylight-loading-overlay"><Loading language={store.language ?? DEFAULT_LANGUAGE} /></div>}
+    {!visible && <div className="daylight-loading-overlay"><Loading language={store.language ?? DEFAULT_LANGUAGE} theme={theme} /></div>}
   </div>;
 }
 
 function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore; initialDate?: string | null }) {
   useLanguage();
+  const activeTheme = useTheme();
+  const theme = store.theme ?? activeTheme;
   const revision = useSyncExternalStore(store.subscribe, store.snapshot);
   const items = useMemo(() => store.items(), [store, revision]);
   const [now, setNow] = useState(Date.now());
@@ -221,7 +237,7 @@ function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore
   const currentProject = items.find(i => i.path === project);
   const selectedItem = items.find(i => i.path === selected);
   const invalid = scoped.filter(i => i.kind !== 'project' && !hasSchedule(i) && (i.targetDate === day || (i.start !== null && dayKey(i.start) === day)) && (i.kind === 'event' || i.start !== null || i.end !== null));
-  return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} ref={root} onKeyDown={e => { if (e.key === 'Escape' && selected) { e.stopPropagation(); close(); } }}>
+  return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} data-daylight-theme={theme} ref={root} onKeyDown={e => { if (e.key === 'Escape' && selected) { e.stopPropagation(); close(); } }}>
     <header className="daylight-header">
       <div className="daylight-date-nav"><button className="daylight-icon-button" aria-label={t("前日")} onClick={() => setDay(moveDay(day, -1))}><Icon name="left" /></button>
         <DatePicker day={day} today={dayKey(now)} items={scoped} onChange={setDay} />
