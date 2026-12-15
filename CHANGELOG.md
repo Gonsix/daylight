@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3
+
+- Add a **Theme** setting with a live color-swatch preview and an extensible CSS token system.
+- Include 12 themes that automatically follow Obsidian’s light and dark modes: Default, GruvBox, GruvBox Material, Solarized, Catppuccin, Nord, Rosé Pine, Tokyo Night, Everforest, Kanagawa, GitHub, and Flexoki.
+
 ## 0.5.2
 
 - Set event reminders with a date and time picker and see how far ahead of the event each reminder will fire.
