@@ -24,6 +24,15 @@ export const THEME_INFO = {
   default: { labelKey: 'デフォルト', appearance: 'auto' },
   gruvbox: { label: 'GruvBox', appearance: 'auto' },
   'gruvbox-material': { label: 'GruvBox Material', appearance: 'auto' },
+  solarized: { label: 'Solarized', appearance: 'auto' },
+  catppuccin: { label: 'Catppuccin', appearance: 'auto' },
+  nord: { label: 'Nord', appearance: 'auto' },
+  'rose-pine': { label: 'Rosé Pine', appearance: 'auto' },
+  'tokyo-night': { label: 'Tokyo Night', appearance: 'auto' },
+  everforest: { label: 'Everforest', appearance: 'auto' },
+  kanagawa: { label: 'Kanagawa', appearance: 'auto' },
+  github: { label: 'GitHub', appearance: 'auto' },
+  flexoki: { label: 'Flexoki', appearance: 'auto' },
 } as const satisfies Record<string, ThemeDefinition>;
 
 export type ThemeId = keyof typeof THEME_INFO;

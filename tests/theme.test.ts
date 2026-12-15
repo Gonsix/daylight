@@ -48,7 +48,20 @@ function contrastRatio(foreground: string, background: string): number {
 
 test('theme registry defaults to default, validates registered theme IDs, and migrates legacy IDs', () => {
   assert.equal(DEFAULT_THEME, 'default');
-  assert.deepEqual(THEMES, ['default', 'gruvbox', 'gruvbox-material']);
+  assert.deepEqual(THEMES, [
+    'default',
+    'gruvbox',
+    'gruvbox-material',
+    'solarized',
+    'catppuccin',
+    'nord',
+    'rose-pine',
+    'tokyo-night',
+    'everforest',
+    'kanagawa',
+    'github',
+    'flexoki',
+  ]);
   for (const id of THEMES) {
     assert.equal(isTheme(id), true);
     assert.equal(parseTheme(id), id);
@@ -71,13 +84,27 @@ test('theme registry defaults to default, validates registered theme IDs, and mi
 });
 
 test('themeLabel localizes default across all languages and preserves named theme titles', () => {
+  const expectedNames = {
+    gruvbox: 'GruvBox',
+    'gruvbox-material': 'GruvBox Material',
+    solarized: 'Solarized',
+    catppuccin: 'Catppuccin',
+    nord: 'Nord',
+    'rose-pine': 'Rosé Pine',
+    'tokyo-night': 'Tokyo Night',
+    everforest: 'Everforest',
+    kanagawa: 'Kanagawa',
+    github: 'GitHub',
+    flexoki: 'Flexoki',
+  } as const;
   try {
     for (const language of LANGUAGES) {
       setLanguage(language);
       const defaultLabel = themeLabel('default');
       assert.ok(defaultLabel.trim().length > 0, `Empty default theme label for ${language}`);
-      assert.equal(themeLabel('gruvbox'), 'GruvBox');
-      assert.equal(themeLabel('gruvbox-material'), 'GruvBox Material');
+      for (const [id, label] of Object.entries(expectedNames)) {
+        assert.equal(themeLabel(id as keyof typeof expectedNames), label);
+      }
     }
   } finally {
     setLanguage('en');
@@ -186,11 +213,14 @@ test('styles.css passes policy checks, defines all required tokens per theme, an
     const surface = tokens.get('--daylight-surface')!;
     const text = tokens.get('--daylight-text')!;
     const muted = tokens.get('--daylight-muted')!;
+    const primaryBg = tokens.get('--daylight-primary-bg')!;
+    const primaryText = tokens.get('--daylight-primary-text')!;
     // Preserve the existing Default Light muted/bg pair (#68778a on #f6f7f9, 4.26:1) unchanged.
     const minMutedBg = name === 'default (light)' ? 4.2 : 4.5;
     assert.ok(contrastRatio(text, bg) >= 4.5, `${name}: text/bg contrast below 4.5:1`);
     assert.ok(contrastRatio(text, surface) >= 4.5, `${name}: text/surface contrast below 4.5:1`);
     assert.ok(contrastRatio(muted, bg) >= minMutedBg, `${name}: muted/bg contrast below ${minMutedBg}:1`);
     assert.ok(contrastRatio(muted, surface) >= 4.5, `${name}: muted/surface contrast below 4.5:1`);
+    assert.ok(contrastRatio(primaryText, primaryBg) >= 4.5, `${name}: primary-text/primary-bg contrast below 4.5:1`);
   }
 });

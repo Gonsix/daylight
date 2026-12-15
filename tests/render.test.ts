@@ -350,7 +350,20 @@ test('Daylight views and forms emit active theme attributes and CSS token status
   const child: Item = { ...base, path: 'notes/C.md', title: '子タスク', status: 'done', parentTaskPath: base.path };
   const eventProps = { seed: { title: '', start: '2026-11-13T09:00', end: '2026-11-13T10:00', status: 'todo', projectPath: '', memo: '' }, close: () => {} };
 
-  for (const theme of ['default', 'gruvbox', 'gruvbox-material'] as const) {
+  for (const theme of [
+    'default',
+    'gruvbox',
+    'gruvbox-material',
+    'solarized',
+    'catppuccin',
+    'nord',
+    'rose-pine',
+    'tokyo-night',
+    'everforest',
+    'kanagawa',
+    'github',
+    'flexoki',
+  ] as const) {
     const loadingStore = { subscribe: () => () => {}, snapshot: () => 1, language: 'ja', theme, isReady: () => false, items: () => [] };
     const loadingHtml = renderToStaticMarkup<any>(React.createElement(get('Daylight'), { store: loadingStore, initialDate: '2026-11-06' }));
     assert.ok(loadingHtml.includes(`data-daylight-theme="${theme}"`), `${theme} loading missing theme attr`);

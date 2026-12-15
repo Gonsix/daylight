@@ -486,7 +486,19 @@ test('theme defaults to default, persists, migrates legacy IDs, and falls back f
   assert.equal(first.plugin.settings.theme, 'default');
   assert.equal(first.plugin.store.theme, 'default');
 
-  for (const id of ['gruvbox', 'gruvbox-material'] as const) {
+  for (const id of [
+    'gruvbox',
+    'gruvbox-material',
+    'solarized',
+    'catppuccin',
+    'nord',
+    'rose-pine',
+    'tokyo-night',
+    'everforest',
+    'kanagawa',
+    'github',
+    'flexoki',
+  ] as const) {
     first.plugin.settings.theme = id;
     await first.plugin.saveSettings();
     assert.equal(first.registrations.saved.theme, id);
@@ -523,10 +535,20 @@ test('theme setting renders swatch preview, persists changes, localizes default 
   tab.containerEl = { empty() {} };
   tab.display();
 
-  assert.deepEqual(Object.keys(registrations.themeOptions), ['default', 'gruvbox', 'gruvbox-material']);
-  assert.equal(registrations.themeOptions.default, 'Default');
-  assert.equal(registrations.themeOptions.gruvbox, 'GruvBox');
-  assert.equal(registrations.themeOptions['gruvbox-material'], 'GruvBox Material');
+  assert.deepEqual(registrations.themeOptions, {
+    default: 'Default',
+    gruvbox: 'GruvBox',
+    'gruvbox-material': 'GruvBox Material',
+    solarized: 'Solarized',
+    catppuccin: 'Catppuccin',
+    nord: 'Nord',
+    'rose-pine': 'Rosé Pine',
+    'tokyo-night': 'Tokyo Night',
+    everforest: 'Everforest',
+    kanagawa: 'Kanagawa',
+    github: 'GitHub',
+    flexoki: 'Flexoki',
+  });
   assert.equal(registrations.selectedTheme, 'default');
   assert.equal(registrations.themeDropdownAttrs['data-daylight-setting'], 'theme');
   assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'default');
