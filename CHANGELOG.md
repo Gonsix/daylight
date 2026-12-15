@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.4
+
+- Keep pressing `Escape` inside Daylight from navigating to another Obsidian tab or pane when no modal is open, while preserving modal, context menu, popover, and IME Escape handling.
+- Select and filter by a project when clicking anywhere on a project card instead of opening the project details sidebar, keeping the corner details icon for project details.
+- Clear the active project filter on `Escape` when no details sidebar is open (and close the details sidebar first when one is open).
+
 ## 0.5.3
 
 - Add a **Theme** setting with a live color-swatch preview and an extensible CSS token system.
