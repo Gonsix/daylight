@@ -1155,6 +1155,7 @@
   padding: 26px; background: var(--daylight-bg); color: var(--daylight-text);
   font-family: var(--font-interface); font-size: 13px; line-height: 1.5;
 }
+.daylight-app:focus { outline: none; }
 .daylight-app *, .daylight-app *::before, .daylight-app *::after { box-sizing: border-box; }
 .daylight-app :is(h2,h3,p,dl,dd) { margin: 0; }
 .daylight-app button { font: inherit; height: auto; margin: 0; box-shadow: none; cursor: pointer; }
@@ -1207,7 +1208,8 @@
 .daylight-empty { padding: 25px 17px; color: var(--daylight-muted); font-size: 12px; }
 .daylight-unscheduled .daylight-section-head { color: var(--daylight-warning); }
 .daylight-project-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; padding: 0 14px 14px; }
-.daylight-project { min-width: 0; border: 1px solid var(--daylight-border); border-radius: 7px; padding: 12px; }
+.daylight-project { min-width: 0; border: 1px solid var(--daylight-border); border-radius: 7px; padding: 12px; cursor: pointer; }
+.daylight-project:hover { border-color: var(--daylight-accent); }
 .daylight-project.is-selected { border-color: var(--daylight-accent); background: var(--daylight-raised); }
 .daylight-app .daylight-project-main { display: flex; width: 100%; min-width: 0; gap: 8px; padding: 0; align-items: center; text-align: left; border: 0; color: var(--daylight-text); background: transparent; }
 .daylight-project-main svg { flex-shrink: 0; color: var(--daylight-muted); }

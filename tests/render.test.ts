@@ -34,6 +34,7 @@ test('Preact renders timeline, inline state menus, project and carried-over kanb
   for(const text of ['タイムライン','研究ミーティング','実装タスク','前日のタスク','プロジェクト','進行中','保留']) assert.ok(html.includes(text),text);
   assert.ok(html.includes('aria-label="タスクを追加"'));
   assert.ok(html.includes('aria-label="プロジェクトを追加"'));
+  assert.ok(html.includes('tabindex="-1"'));
   assert.ok(html.includes('daylight-slot-task'));assert.ok(html.includes('daylight-slot-event'));
   assert.ok(html.includes('aria-label="日付を選択"'));
   assert.ok(html.includes('aria-haspopup="dialog"'));
@@ -385,4 +386,350 @@ test('Daylight views and forms emit active theme attributes and CSS token status
     const deleteHtml = renderToStaticMarkup<any>(React.createElement(get('DeleteNoteForm'), { store, item: base, snapshot: { path: base.path, kind: 'task', content: '' }, close: () => {}, onDeleted: () => {} }));
     assert.ok(deleteHtml.includes(`data-daylight-theme="${theme}"`), `${theme} DeleteNoteForm missing theme attr`);
   }
+});
+
+test('project card clicks filter tasks without opening sidebar, Escape clears detail then project, and focus stays inside Daylight', async () => {
+  const result = await build({
+    stdin: {
+      contents: "export { Daylight } from './src/Daylight'; export { setLanguage } from './src/i18n'; export { createRoot } from 'preact/compat/client'; export * as React from 'preact/compat';",
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    external: ['obsidian'],
+  });
+
+  type Listener = (event: any) => void;
+  class MiniNode {
+    parentNode: MiniNode | null = null;
+    childNodes: MiniNode[] = [];
+    constructor(public nodeType: number, public ownerDocument: MiniDocument) {}
+    get firstChild(): MiniNode | null { return this.childNodes[0] ?? null; }
+    get nextSibling(): MiniNode | null {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.childNodes.indexOf(this);
+      return idx >= 0 ? this.parentNode.childNodes[idx + 1] ?? null : null;
+    }
+    get isConnected(): boolean {
+      let cur: MiniNode | null = this;
+      while (cur) {
+        if (cur === this.ownerDocument.body) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+    get textContent(): string {
+      if (this.nodeType === 3) return (this as unknown as MiniText).data;
+      return this.childNodes.map(c => c.textContent).join('');
+    }
+    contains(other: MiniNode | null): boolean {
+      let cur: MiniNode | null = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+  }
+  class MiniText extends MiniNode {
+    constructor(public data: string, doc: MiniDocument) { super(3, doc); }
+  }
+  class MiniElement extends MiniNode {
+    localName: string;
+    namespaceURI = 'http://www.w3.org/1999/xhtml';
+    attrs = new Map<string, string>();
+    listeners = new Map<string, { fn: Listener; capture: boolean }[]>();
+    style: Record<string, any> = { cssText: '', setProperty: (k: string, v: string) => { this.style[k] = v; } };
+    value = '';
+    disabled = false;
+    checked = false;
+    selected = false;
+    scrollTop = 0;
+    clientHeight = 500;
+    scrollHeight = 1440;
+    offsetHeight = 1440;
+    clientTop = 0;
+    focusCalls = 0;
+    // Lowercase event properties ensure Preact registers lowercase DOM event names.
+    onclick = null; onkeydown = null; onchange = null; oninput = null;
+    onfocus = null; onblur = null; onpointerdown = null; onpointermove = null;
+    onpointerup = null; onpointercancel = null; oncontextmenu = null;
+    ondragstart = null; ondragover = null; ondragleave = null; ondrop = null;
+    ondragend = null; onsubmit = null;
+    constructor(tag: string, doc: MiniDocument, ns?: string) {
+      super(1, doc);
+      this.localName = tag.toLowerCase();
+      if (ns) this.namespaceURI = ns;
+    }
+    set className(v: string) { this.setAttribute('class', v); }
+    get className(): string { return this.getAttribute('class') ?? ''; }
+    setAttribute(name: string, value: unknown) { this.attrs.set(name.toLowerCase(), String(value)); }
+    removeAttribute(name: string) { this.attrs.delete(name.toLowerCase()); }
+    getAttribute(name: string): string | null { return this.attrs.get(name.toLowerCase()) ?? null; }
+    appendChild(child: MiniNode): MiniNode { return this.insertBefore(child, null); }
+    insertBefore(child: MiniNode, before: MiniNode | null): MiniNode {
+      if (child.parentNode && 'removeChild' in child.parentNode) (child.parentNode as MiniElement).removeChild(child);
+      child.parentNode = this;
+      const idx = before ? this.childNodes.indexOf(before) : -1;
+      if (idx >= 0) this.childNodes.splice(idx, 0, child);
+      else this.childNodes.push(child);
+      return child;
+    }
+    removeChild(child: MiniNode): MiniNode {
+      const idx = this.childNodes.indexOf(child);
+      if (idx >= 0) this.childNodes.splice(idx, 1);
+      child.parentNode = null;
+      return child;
+    }
+    addEventListener(type: string, fn: Listener, capture = false) {
+      const list = this.listeners.get(type) ?? [];
+      list.push({ fn, capture: Boolean(capture) });
+      this.listeners.set(type, list);
+    }
+    removeEventListener(type: string, fn: Listener, capture = false) {
+      const list = this.listeners.get(type);
+      if (!list) return;
+      this.listeners.set(type, list.filter(item => item.fn !== fn || item.capture !== Boolean(capture)));
+    }
+    matches(selector: string): boolean {
+      return selector.split(',').some(part => {
+        const token = part.trim();
+        if (!token) return false;
+        const classes = [...token.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map(m => m[1]);
+        const attrMatch = token.match(/\[([a-zA-Z0-9_-]+)="([^"]*)"\]/);
+        const tag = token.replace(/\.[a-zA-Z0-9_-]+/g, '').replace(/\[[^\]]+\]/g, '').trim();
+        if (tag && this.localName !== tag.toLowerCase()) return false;
+        const elClasses = (this.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+        if (classes.some(c => !elClasses.includes(c))) return false;
+        if (attrMatch && this.getAttribute(attrMatch[1]) !== attrMatch[2]) return false;
+        return true;
+      });
+    }
+    closest(selector: string): MiniElement | null {
+      let cur: MiniNode | null = this;
+      while (cur && cur.nodeType === 1) {
+        if ((cur as MiniElement).matches(selector)) return cur as MiniElement;
+        cur = cur.parentNode;
+      }
+      return null;
+    }
+    querySelectorAll(selector: string): MiniElement[] {
+      const found: MiniElement[] = [];
+      const walk = (node: MiniNode) => {
+        for (const child of node.childNodes) {
+          if (child.nodeType === 1) {
+            const el = child as MiniElement;
+            if (el.matches(selector)) found.push(el);
+            walk(el);
+          }
+        }
+      };
+      walk(this);
+      return found;
+    }
+    querySelector(selector: string): MiniElement | null { return this.querySelectorAll(selector)[0] ?? null; }
+    getBoundingClientRect() { return { top: 0, left: 0, bottom: 500, right: 500, width: 500, height: 500 }; }
+    focus() { this.focusCalls++; this.ownerDocument.activeElement = this; }
+    dispatch(type: string, props: Record<string, any> = {}) {
+      const path: MiniElement[] = [];
+      let cur: MiniNode | null = this;
+      while (cur && cur.nodeType === 1) { path.unshift(cur as MiniElement); cur = cur.parentNode; }
+      const event: any = {
+        type,
+        target: this,
+        currentTarget: this,
+        defaultPrevented: false,
+        propagationStopped: false,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        shiftKey: false,
+        repeat: false,
+        isComposing: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        ...props,
+      };
+      for (const el of path) {
+        if (event.propagationStopped) break;
+        event.currentTarget = el;
+        for (const entry of [...(el.listeners.get(type) ?? [])]) {
+          if (entry.capture) entry.fn.call(el, event);
+        }
+      }
+      for (let i = path.length - 1; i >= 0; i--) {
+        if (event.propagationStopped) break;
+        const el = path[i];
+        event.currentTarget = el;
+        for (const entry of [...(el.listeners.get(type) ?? [])]) {
+          if (!entry.capture) entry.fn.call(el, event);
+        }
+      }
+      return event;
+    }
+  }
+  class MiniDocument {
+    defaultView: any = null;
+    body!: MiniElement;
+    activeElement: MiniElement | null = null;
+    constructor() { this.body = new MiniElement('body', this); }
+    createElement(tag: string) { return new MiniElement(tag, this); }
+    createElementNS(ns: string, tag: string) { return new MiniElement(tag, this, ns); }
+    createTextNode(text: string) { return new MiniText(text, this); }
+    querySelector(selector: string) { return this.body.querySelector(selector); }
+    addEventListener() {}
+    removeEventListener() {}
+  }
+
+  const doc = new MiniDocument();
+  const win: any = {
+    document: doc,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    requestAnimationFrame: (cb: () => void) => setTimeout(cb, 0),
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
+    ResizeObserver: class { observe() {} disconnect() {} },
+    Node: MiniNode,
+  };
+  doc.defaultView = win;
+
+  const module = { exports: {} as any };
+  const require = createRequire(path.join(process.cwd(), 'package.json'));
+  vm.runInNewContext(result.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: (id: string) => id === 'obsidian' ? { Notice: class {}, Modal: class {}, Platform: { isPhone: false }, Menu: class {}, parseYaml: JSON.parse, stringifyYaml: JSON.stringify } : require(id),
+    window: win,
+    document: doc,
+    console,
+    Intl,
+    Date,
+    setTimeout,
+    clearTimeout,
+  });
+  module.exports.setLanguage('ja');
+
+  const rows: Item[] = [
+    { path: 'notes/P1.md', title: '研究', kind: 'project', status: 'on_going', targetDate: '', start: null, end: null, due: null, projectPath: null, projectLabel: '', archived: false },
+    { path: 'notes/P2.md', title: '開発', kind: 'project', status: 'on_going', targetDate: '', start: null, end: null, due: null, projectPath: null, projectLabel: '', archived: false },
+    { path: 'notes/T1.md', title: '研究タスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: 'notes/P1.md', projectLabel: '研究', archived: false },
+    { path: 'notes/T2.md', title: '開発タスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: 'notes/P2.md', projectLabel: '開発', archived: false },
+  ];
+  const opened: { path: string; background?: boolean }[] = [];
+  const store = {
+    subscribe: () => () => {},
+    snapshot: () => 1,
+    items: () => rows,
+    cachedNotes: async () => '',
+    notes: async () => '',
+    loadTask: async (taskPath: string) => ({ path: taskPath, title: '研究タスク', properties: { tags: ['task'], status: 'todo' }, types: {} }),
+    open: async (notePath: string, background?: boolean) => { opened.push({ path: notePath, background }); },
+  };
+  const container = doc.createElement('div');
+  const externalLeaf = doc.createElement('div');
+  doc.body.appendChild(externalLeaf);
+  doc.body.appendChild(container);
+
+  const escapeRef: { current: (() => void) | null } = { current: null };
+  const root = module.exports.createRoot(container);
+  const flush = async () => {
+    for (let i = 0; i < 4; i++) await new Promise(resolve => setTimeout(resolve, 10));
+  };
+
+  root.render(module.exports.React.createElement(module.exports.Daylight, { store, initialDate: '2026-11-06', escapeRef }));
+  await flush();
+
+  const appEl = () => container.querySelector('.daylight-app')!;
+  assert.equal(appEl().getAttribute('tabindex'), '-1');
+  assert.ok(escapeRef.current);
+  assert.equal(container.querySelector('.daylight-detail'), null);
+  assert.equal(container.querySelector('.daylight-filter-chip'), null);
+  assert.ok(appEl().textContent.includes('研究タスク'));
+  assert.ok(appEl().textContent.includes('開発タスク'));
+
+  // Clicking the project card body (outside buttons/select) selects the project instead of opening details.
+  const researchCard = container.querySelectorAll('.daylight-project')[0];
+  researchCard.dispatch('click');
+  await flush();
+  assert.ok(container.querySelectorAll('.daylight-project')[0].matches('.is-selected'));
+  assert.equal(container.querySelector('.daylight-detail'), null);
+  assert.ok(container.querySelector('.daylight-filter-chip')?.textContent.includes('研究'));
+  assert.ok(appEl().textContent.includes('研究タスク'));
+  assert.ok(!appEl().textContent.includes('開発タスク'));
+
+  // Cmd/Ctrl+click on the project card opens the note in the background without toggling selection or opening details.
+  const modEvent = researchCard.dispatch('click', { metaKey: true });
+  await flush();
+  assert.equal(modEvent.defaultPrevented, true);
+  assert.deepEqual(opened, [{ path: 'notes/P1.md', background: true }]);
+  assert.ok(container.querySelectorAll('.daylight-project')[0].matches('.is-selected'));
+  assert.equal(container.querySelector('.daylight-detail'), null);
+
+  // Clicking the selected project card again clears the project selection.
+  container.querySelectorAll('.daylight-project')[0].dispatch('click');
+  await flush();
+  assert.equal(container.querySelector('.daylight-filter-chip'), null);
+  assert.ok(appEl().textContent.includes('開発タスク'));
+
+  // Select project, open a task card while focus is on an external Obsidian pane, then press Escape twice.
+  container.querySelectorAll('.daylight-project')[0].dispatch('click');
+  await flush();
+  externalLeaf.focus();
+  const focusBeforeOpen = externalLeaf.focusCalls;
+  const taskCard = container.querySelector('.daylight-kanban-card')!;
+  taskCard.dispatch('click');
+  await flush();
+  assert.ok(container.querySelector('.daylight-detail'));
+  assert.ok(container.querySelectorAll('.daylight-project')[0].matches('.is-selected'));
+
+  // First Escape closes the detail sidebar, preserves project selection, and keeps focus inside Daylight.
+  escapeRef.current!();
+  await flush();
+  assert.equal(container.querySelector('.daylight-detail'), null);
+  assert.ok(container.querySelectorAll('.daylight-project')[0].matches('.is-selected'));
+  assert.equal(externalLeaf.focusCalls, focusBeforeOpen);
+  assert.equal(appEl().contains(doc.activeElement), true);
+
+  // Second Escape clears the project selection.
+  escapeRef.current!();
+  await flush();
+  assert.equal(container.querySelector('.daylight-filter-chip'), null);
+  assert.equal(container.querySelectorAll('.daylight-project')[0].matches('.is-selected'), false);
+  assert.ok(appEl().textContent.includes('開発タスク'));
+
+  // Third Escape leaves Daylight cleanly without errors.
+  escapeRef.current!();
+  await flush();
+  assert.equal(container.querySelector('.daylight-detail'), null);
+
+  // Explicit project detail button still opens the project sidebar when clicked.
+  const detailBtn = container.querySelector('[aria-label="研究の詳細"]')!;
+  detailBtn.dispatch('click');
+  await flush();
+  assert.equal(container.querySelector('.daylight-detail')?.getAttribute('aria-label'), '研究');
+
+  // Embedded mode (no escapeRef) handles Escape on .daylight-app unless an Obsidian menu/modal overlay is open.
+  root.render(module.exports.React.createElement(module.exports.Daylight, { store, initialDate: '2026-11-06' }));
+  await flush();
+  const menuOverlay = doc.createElement('div');
+  menuOverlay.className = 'menu';
+  doc.body.appendChild(menuOverlay);
+  const blockedEscape = appEl().dispatch('keydown', { key: 'Escape' });
+  await flush();
+  assert.equal(blockedEscape.defaultPrevented, false);
+  assert.ok(container.querySelector('.daylight-detail'));
+
+  doc.body.removeChild(menuOverlay);
+  const handledEscape = appEl().dispatch('keydown', { key: 'Escape' });
+  await flush();
+  assert.equal(handledEscape.defaultPrevented, true);
+  assert.equal(handledEscape.propagationStopped, true);
+  assert.equal(container.querySelector('.daylight-detail'), null);
+
+  root.unmount();
 });

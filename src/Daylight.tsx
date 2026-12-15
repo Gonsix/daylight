@@ -13,9 +13,11 @@ import { isTaskRunning } from './execution';
 import { openDeleteNoteModal } from './DeleteNoteModal';
 import { Kanban, kanbanTasks } from './Kanban';
 import { TaskProperties } from './TaskProperties';
-import { submitOnCommandEnter } from './shortcuts';
+import { handleAppEscapeKeyDown, resolveDashboardEscape, submitOnCommandEnter } from './shortcuts';
 import { centeredScrollTop, dayKey, dayStart, hasSchedule, isActive, isStatus, Item, moveDay, STATUS, Status, TaskTab, timeline, timelineCandidates, timeLabel } from './model';
 import { useTheme, type ThemeId } from './theme';
+
+export type EscapeHandlerRef = { current: (() => void) | null };
 
 function Icon({ name, size = 16 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -114,9 +116,9 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
   </section>;
 }
 
-function Details({ item, store, draft, onDraft, onSaved, onClose, revision, onRetarget }: {
+function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, revision, onRetarget }: {
   item: Item; store: DaylightStore; draft: string; onDraft: (text: string) => void;
-  onSaved: (text: string) => void; onClose: () => void; revision: number; onRetarget:(path:string)=>void;
+  onSaved: (text: string) => void; onClose: () => void; onDeleted?: () => void; revision: number; onRetarget:(path:string)=>void;
 }) {
   useLanguage();
   const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
@@ -128,13 +130,14 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, revision, onRe
     store.notes(item.path).then(text => { if (alive) setNotes(text); }).catch(e => { if (alive) setError(errorMessage(e)); });
     return () => { alive = false; };
   }, [item.path, revision]);
+  const handleDeleted = onDeleted ?? onClose;
   return <aside className="daylight-detail" role="dialog" aria-label={item.title}>
     <div className="daylight-detail-actions"><span>{item.kind === 'task' ? t("タスク") : item.kind === 'event' ? t("予定") : t("プロジェクト")}</span>
       <button className="daylight-icon-button" aria-label={t("ノートを開く")} onClick={() => void store.open(item.path).catch(e => new Notice(errorMessage(e)))}><Icon name="open" /></button>
       <button className="daylight-icon-button" aria-label={t("詳細を閉じる")} onClick={onClose}><Icon name="close" /></button>
     </div>
     <h2 tabIndex={-1} ref={heading}>{item.title}</h2>
-    {item.kind==='task'?<TaskProperties item={item} store={store} revision={revision} onSaved={onRetarget} actions={<button type="button" className="daylight-detail-delete" onClick={() => openDeleteNoteModal(store,item,onClose)}>{t("削除")}</button>}/>:<>
+    {item.kind==='task'?<TaskProperties item={item} store={store} revision={revision} onSaved={onRetarget} actions={<button type="button" className="daylight-detail-delete" onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}/>:<>
     <StatusSelect item={item} store={store} />
     <dl className="daylight-detail-meta">
       {item.projectLabel && <><dt>{t("プロジェクト")}</dt><dd>{item.projectLabel}</dd></>}
@@ -154,7 +157,7 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, revision, onRe
     })(); }}>
       <textarea value={draft} onChange={e => onDraft(e.currentTarget.value)} aria-label={t("メモを追記")} placeholder={t("メモを追記…")} rows={4} />
       {error && <p className="daylight-error" role="alert">{error}</p>}
-      <div className="daylight-detail-save-actions">{item.kind === 'project' && <button type="button" className="daylight-detail-delete" disabled={busy} onClick={() => openDeleteNoteModal(store,item,onClose)}>{t("削除")}</button>}<button className="daylight-save" type="submit" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy || !draft.trim()}>{busy ? t("保存中…") : t("追加")}</button></div>
+      <div className="daylight-detail-save-actions">{item.kind === 'project' && <button type="button" className="daylight-detail-delete" disabled={busy} onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}<button className="daylight-save" type="submit" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy || !draft.trim()}>{busy ? t("保存中…") : t("追加")}</button></div>
     </form>
   </aside>;
 }
@@ -168,7 +171,7 @@ function Loading({ language, theme }: { language: Language; theme: ThemeId }) {
   </div>;
 }
 
-export function Daylight({ store, initialDate = null }: { store: DaylightStore; initialDate?: string | null }) {
+export function Daylight({ store, initialDate = null, escapeRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const readySnapshot = store.isReady ?? alwaysReady;
@@ -177,10 +180,10 @@ export function Daylight({ store, initialDate = null }: { store: DaylightStore; 
   const language = store.language ?? DEFAULT_LANGUAGE;
   const theme = store.theme ?? activeTheme;
   if (!ready) return <Loading language={language} theme={theme} />;
-  return <PreparedDashboard store={store} initialDate={initialDate} />;
+  return <PreparedDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} />;
 }
 
-function PreparedDashboard({ store, initialDate }: { store: DaylightStore; initialDate: string | null }) {
+function PreparedDashboard({ store, initialDate, escapeRef }: { store: DaylightStore; initialDate: string | null; escapeRef?: EscapeHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const theme = store.theme ?? activeTheme;
@@ -197,13 +200,13 @@ function PreparedDashboard({ store, initialDate }: { store: DaylightStore; initi
   }, []);
   return <div className="daylight-prepared" ref={host}>
     <div className={visible ? '' : 'daylight-pending'} aria-hidden={!visible} inert={!visible}>
-      <DaylightDashboard store={store} initialDate={initialDate} />
+      <DaylightDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} />
     </div>
     {!visible && <div className="daylight-loading-overlay"><Loading language={store.language ?? DEFAULT_LANGUAGE} theme={theme} /></div>}
   </div>;
 }
 
-function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore; initialDate?: string | null }) {
+function DaylightDashboard({ store, initialDate = null, escapeRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const theme = store.theme ?? activeTheme;
@@ -220,10 +223,53 @@ function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(id); }, []);
   const select = (path: string, event?: TargetedMouseEvent<HTMLElement>) => {
     if (event && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void store.open(path, true).catch(e => new Notice(errorMessage(e))); return; }
-    if (store.items().find(i => i.path === path)?.kind === 'event') { openEditEventModal(store,path); return; }
-    focusReturn.current = root.current?.ownerDocument.activeElement as HTMLElement; setSelected(path);
+    if (store.items().find(i => i.path === path)?.kind === 'event') { openEditEventModal(store, path); return; }
+    const rootEl = root.current;
+    const active = rootEl?.ownerDocument.activeElement as HTMLElement | null;
+    const detail = rootEl?.querySelector('.daylight-detail');
+    if (active && rootEl && active !== rootEl && rootEl.contains(active) && !detail?.contains(active)) {
+      focusReturn.current = active;
+    } else if (!selected) {
+      focusReturn.current = null;
+    }
+    setSelected(path);
   };
-  const close = () => { setSelected(null); focusReturn.current?.focus(); };
+  const close = () => {
+    setSelected(null);
+    const rootEl = root.current;
+    const target = focusReturn.current;
+    focusReturn.current = null;
+    if (target && target.isConnected && rootEl?.contains(target)) {
+      target.focus({ preventScroll: true });
+    } else {
+      rootEl?.focus({ preventScroll: true });
+    }
+  };
+  const toggleProject = (path: string, event?: TargetedMouseEvent<HTMLElement>) => {
+    if (event && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void store.open(path, true).catch(e => new Notice(errorMessage(e)));
+      return;
+    }
+    setProject(prev => prev === path ? null : path);
+  };
+  const handleEscape = () => {
+    const action = resolveDashboardEscape({ hasDetail: selected !== null, hasProject: project !== null });
+    if (action === 'close-detail') {
+      close();
+    } else if (action === 'clear-project') {
+      const active = root.current?.ownerDocument.activeElement as HTMLElement | null;
+      setProject(null);
+      if (active?.closest?.('.daylight-filter-chip')) root.current?.focus({ preventScroll: true });
+    }
+  };
+  const escapeAction = useRef(handleEscape);
+  escapeAction.current = handleEscape;
+  useEffect(() => {
+    if (!escapeRef) return;
+    escapeRef.current = () => escapeAction.current();
+    return () => { escapeRef.current = null; };
+  }, [escapeRef]);
   const scoped = useMemo(() => items.filter(i => !project || i.kind === 'project' || i.projectPath === project), [items, project]);
   const boardTasks = useMemo(() => kanbanTasks(scoped,day,tab),[scoped,day,tab]);
   const projects = items.filter(i => i.kind === 'project' && !i.archived && isActive(i));
@@ -237,7 +283,7 @@ function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore
   const currentProject = items.find(i => i.path === project);
   const selectedItem = items.find(i => i.path === selected);
   const invalid = scoped.filter(i => i.kind !== 'project' && !hasSchedule(i) && (i.targetDate === day || (i.start !== null && dayKey(i.start) === day)) && (i.kind === 'event' || i.start !== null || i.end !== null));
-  return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} data-daylight-theme={theme} ref={root} onKeyDown={e => { if (e.key === 'Escape' && selected) { e.stopPropagation(); close(); } }}>
+  return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} data-daylight-theme={theme} tabIndex={-1} ref={root} onKeyDown={e => handleAppEscapeKeyDown(e, { managedByViewScope: !!escapeRef, onEscape: () => escapeAction.current() })}>
     <header className="daylight-header">
       <div className="daylight-date-nav"><button className="daylight-icon-button" aria-label={t("前日")} onClick={() => setDay(moveDay(day, -1))}><Icon name="left" /></button>
         <DatePicker day={day} today={dayKey(now)} items={scoped} onChange={setDay} />
@@ -262,8 +308,8 @@ function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore
         <section className="daylight-panel daylight-projects"><div className="daylight-section-head"><h2>{t("プロジェクト")}</h2><span className="daylight-count">{projects.length}</span><button className="daylight-icon-button daylight-add-item" aria-label={t("プロジェクトを追加")} title={t("プロジェクトを追加")} onClick={() => openProjectModal(store)}>＋</button></div>
           <div className="daylight-project-grid">{projects.map(p => {
             const count = projectCounts.get(p.path) ?? 0;
-            return <article className={`daylight-project${project === p.path ? ' is-selected' : ''}`} key={p.path} onClick={e => { if (!(e.target as Element).closest('button,select,input,textarea')) select(p.path, e); }}>
-              <button className="daylight-project-main" aria-pressed={project === p.path} onClick={e => { if (e.metaKey || e.ctrlKey) select(p.path, e); else setProject(project === p.path ? null : p.path); }}><Icon name="project" /><strong>{p.title}</strong><span>{count}</span></button>
+            return <article className={`daylight-project${project === p.path ? ' is-selected' : ''}`} key={p.path} onClick={e => { if (!(e.target as Element).closest('button,select,input,textarea')) toggleProject(p.path, e); }}>
+              <button className="daylight-project-main" aria-pressed={project === p.path} onClick={e => toggleProject(p.path, e)}><Icon name="project" /><strong>{p.title}</strong><span>{count}</span></button>
               <div className="daylight-project-bottom"><StatusSelect item={p} store={store} /><button className="daylight-icon-button" aria-label={t("{0}の詳細", p.title)} onClick={e => select(p.path, e)}><Icon name="open" size={14} /></button></div>
             </article>;
           })}</div>{!projects.length && <p className="daylight-empty">{t("プロジェクトなし")}</p>}
@@ -273,6 +319,7 @@ function DaylightDashboard({ store, initialDate = null }: { store: DaylightStore
     {selectedItem && <Details key={selectedItem.path} item={selectedItem} store={store} draft={drafts[selectedItem.path] ?? ''} revision={revision}
       onDraft={text => setDrafts(prev => ({ ...prev, [selectedItem.path]: text }))}
       onSaved={text => setDrafts(prev => prev[selectedItem.path] === text ? { ...prev, [selectedItem.path]: '' } : prev)} onClose={close}
+      onDeleted={() => { if (selectedItem.kind === 'project' && project === selectedItem.path) setProject(null); close(); }}
       onRetarget={path=>{const previous=selectedItem.path;setSelected(path);if(path!==previous)setDrafts(prev=>{if(!Object.hasOwn(prev,previous))return prev;const next={...prev,[path]:prev[previous]};delete next[previous];return next;});}} />}
     {selected && !selectedItem && <div className="daylight-error" role="alert">{t("ノートが見つかりません。")}<button onClick={close}>{t("閉じる")}</button></div>}
   </div>;

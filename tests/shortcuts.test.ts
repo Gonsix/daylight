@@ -3,7 +3,7 @@ i18n.setLanguage('ja');
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { TargetedKeyboardEvent } from 'preact';
-import { confirmRangeOnEnter, submitOnCommandEnter } from '../src/shortcuts';
+import { confirmRangeOnEnter, handleAppEscapeKeyDown, handleScopeEscape, resolveDashboardEscape, submitOnCommandEnter } from '../src/shortcuts';
 
 function fixture(patch:Record<string,unknown>={},disabled=false) {
   let submissions=0,prevented=false,stopped=false;
@@ -44,4 +44,78 @@ test('range confirmation ignores typing, cancellation controls, existing events,
   }
   const f=fixture({metaKey:false,target:{closest:()=>null}});let confirmed=0;
   confirmRangeOnEnter(f.event as unknown as TargetedKeyboardEvent<HTMLDivElement>,()=>confirmed++,true);assert.equal(confirmed,0);
+});
+
+test('resolveDashboardEscape prioritizes closing details before clearing project selection', () => {
+  assert.equal(resolveDashboardEscape({ hasDetail: true, hasProject: true }), 'close-detail');
+  assert.equal(resolveDashboardEscape({ hasDetail: true, hasProject: false }), 'close-detail');
+  assert.equal(resolveDashboardEscape({ hasDetail: false, hasProject: true }), 'clear-project');
+  assert.equal(resolveDashboardEscape({ hasDetail: false, hasProject: false }), 'none');
+});
+
+test('handleScopeEscape consumes plain Escape while skipping IME composition and repeat actions', () => {
+  let escapes = 0;
+  assert.equal(handleScopeEscape({ defaultPrevented: false, repeat: false }, () => escapes++), false);
+  assert.equal(escapes, 1);
+
+  assert.equal(handleScopeEscape({ defaultPrevented: false, repeat: true }, () => escapes++), false);
+  assert.equal(handleScopeEscape({ defaultPrevented: true, repeat: false }, () => escapes++), false);
+  assert.equal(escapes, 1);
+
+  for (const ime of [{ isComposing: true }, { nativeEvent: { isComposing: true } }, { keyCode: 229 }]) {
+    assert.equal(handleScopeEscape(ime, () => escapes++), undefined);
+  }
+  assert.equal(escapes, 1);
+});
+
+test('handleAppEscapeKeyDown delegates to DaylightView.scope when managed and protects embeds otherwise', () => {
+  const makeEscapeEvent = (patch: Record<string, unknown> = {}, overlaySelector = '') => {
+    let prevented = false, stopped = false;
+    const event = {
+      key: 'Escape', metaKey: false, ctrlKey: false, altKey: false, shiftKey: false,
+      repeat: false, defaultPrevented: false, isComposing: false, nativeEvent: { isComposing: false }, keyCode: 27,
+      currentTarget: { ownerDocument: { querySelector: (sel: string) => overlaySelector && sel.includes(overlaySelector) ? {} : null } },
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; },
+      ...patch,
+    };
+    return { event, result: () => ({ prevented, stopped }) };
+  };
+
+  let escapes = 0;
+  const managed = makeEscapeEvent();
+  handleAppEscapeKeyDown(managed.event, { managedByViewScope: true, onEscape: () => escapes++ });
+  assert.deepEqual(managed.result(), { prevented: false, stopped: false });
+  assert.equal(escapes, 0);
+
+  for (const ime of [{ isComposing: true }, { nativeEvent: { isComposing: true } }, { keyCode: 229 }]) {
+    const composing = makeEscapeEvent(ime);
+    handleAppEscapeKeyDown(composing.event, { managedByViewScope: true, onEscape: () => escapes++ });
+    assert.deepEqual(composing.result(), { prevented: false, stopped: true });
+  }
+  assert.equal(escapes, 0);
+
+  const embed = makeEscapeEvent();
+  handleAppEscapeKeyDown(embed.event, { managedByViewScope: false, onEscape: () => escapes++ });
+  assert.deepEqual(embed.result(), { prevented: true, stopped: true });
+  assert.equal(escapes, 1);
+
+  for (const overlay of ['.modal-container', '.menu', '.suggestion-container', '.popover']) {
+    const blocked = makeEscapeEvent({}, overlay);
+    handleAppEscapeKeyDown(blocked.event, { managedByViewScope: false, onEscape: () => escapes++ });
+    assert.deepEqual(blocked.result(), { prevented: false, stopped: false });
+  }
+  assert.equal(escapes, 1);
+
+  for (const ignored of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { shiftKey: true }, { key: 'Enter' }, { defaultPrevented: true }]) {
+    const ev = makeEscapeEvent(ignored);
+    handleAppEscapeKeyDown(ev.event, { managedByViewScope: false, onEscape: () => escapes++ });
+    assert.deepEqual(ev.result(), { prevented: false, stopped: false });
+  }
+  assert.equal(escapes, 1);
+
+  const repeated = makeEscapeEvent({ repeat: true });
+  handleAppEscapeKeyDown(repeated.event, { managedByViewScope: false, onEscape: () => escapes++ });
+  assert.deepEqual(repeated.result(), { prevented: true, stopped: true });
+  assert.equal(escapes, 1);
 });

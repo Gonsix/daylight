@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 
 async function loadPlugin(saved: any = null, existing: any[] = [], storageError?: Error, modernSettings = false, macOS = false) {
   const result=await build({loader:{'.md':'text'},entryPoints:[path.resolve('src/main.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','preact','preact/*']});
-  const registrations:any={notices:[],errors:[],openedLeaves:[],leafArgs:[],revealedLeaves:[]};
+  const registrations:any={notices:[],errors:[],openedLeaves:[],leafArgs:[],revealedLeaves:[],scopes:[]};
   let layoutReady=false;
   class Plugin {
     app:any; registerEvent() {} registerDomEvent() {} register(callback:any) { registrations.cleanup = callback; }
@@ -27,6 +27,16 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
   registrations.TFile = TFile;
   const storageFiles=new Map<string,any>();
   class MarkdownRenderChild { constructor(public containerEl:any){} }
+  class Scope {
+    handlers: { modifiers: unknown; key: unknown; func: (evt: unknown, ctx?: unknown) => unknown }[] = [];
+    constructor(public parent?: unknown) { registrations.scopes.push(this); }
+    register(modifiers: unknown, key: unknown, func: (evt: unknown, ctx?: unknown) => unknown) {
+      const entry = { modifiers, key, func };
+      this.handlers.push(entry);
+      return entry;
+    }
+    unregister() {}
+  }
   const require=createRequire(path.join(process.cwd(),'package.json'));const module={exports:{} as any};
   const systemNotifications: { title: string; options: NotificationOptions }[] = [];
   const reminderTones: number[] = [];
@@ -132,9 +142,9 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
         }
         const dropdown={selectEl:{replaceChildren:()=>{registrations.languageOptions={};},setAttribute:()=>{}},addOption:(value:string,label:string)=>{registrations.languageOptions[value]=label;return dropdown;},setValue:(value:string)=>{registrations.selectedLanguage=value;return dropdown;},onChange:(handler:any)=>{registrations.changeLanguage=handler;return dropdown;}};registrations.languageOptions={'ar':'العربية','en-GB':'English (GB)'};callback(dropdown);return this;
       }
-    },Notice,Modal:class{},ItemView:class{},MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
+    },Notice,Modal:class{},ItemView:class{},Scope,MarkdownRenderChild,parseYaml:(text:string)=>({date:text.split(':').slice(1).join(':').trim().replaceAll('"','')})}:uiRequire(id,require)});
   const plugin=new module.exports.default();
-  plugin.app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{on:()=>({}),iterateAllLeaves:(callback:any)=>{for(const container of registrations.windowContainers??[])callback({getContainer:()=>container});},onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:(arg?:any)=>{registrations.leafArgs.push(arg);const leaf:any={setViewState:async(state:any)=>{registrations.opened=state;registrations.openedLeaves.push({leaf,state});}};return leaf;},revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;registrations.revealedLeaves.push(leaf);}}};
+  plugin.app={scope:{id:'app-scope'},metadataCache:{on:()=>({})},vault:{on:()=>({}),getMarkdownFiles:()=>[],getAbstractFileByPath:(path:string)=>storageFiles.get(path),createFolder:async(path:string)=>{if(!layoutReady)throw new Error('Vault not ready');if(storageError)throw storageError;storageFiles.set(path,new TFolder(path));},create:async(path:string)=>{const file=new TFile(path);storageFiles.set(path,file);return file;}},workspace:{on:()=>({}),iterateAllLeaves:(callback:any)=>{for(const container of registrations.windowContainers??[])callback({getContainer:()=>container});},onLayoutReady:(callback:any)=>{registrations.ready=()=>{layoutReady=true;return callback();};},getLeavesOfType:()=>existing,getLeaf:(arg?:any)=>{registrations.leafArgs.push(arg);const leaf:any={setViewState:async(state:any)=>{registrations.opened=state;registrations.openedLeaves.push({leaf,state});}};return leaf;},revealLeaf:async(leaf:any)=>{registrations.revealed=leaf;registrations.revealedLeaves.push(leaf);}}};
   await plugin.onload();
   return { plugin, registrations, storageFiles, win, systemNotifications, makeDocument, reminderTones, reminderPeaks };
 }
@@ -571,4 +581,28 @@ test('theme setting renders swatch preview, persists changes, localizes default 
   assert.equal(registrations.selectedTheme, 'gruvbox');
   assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'gruvbox');
   assert.ok(registrations.notices.length > 0);
+});
+
+test('DaylightView binds a Scope rooted at app.scope and blocks Escape from navigating away', async () => {
+  const { plugin, registrations } = await loadPlugin();
+  const view = registrations.view.factory({});
+  assert.ok(view.scope);
+  assert.equal(view.scope.parent, plugin.app.scope);
+  assert.equal(view.scope.handlers.length, 1);
+  const escapeHandler = view.scope.handlers[0];
+  assert.deepEqual([...escapeHandler.modifiers], []);
+  assert.equal(escapeHandler.key, 'Escape');
+
+  assert.equal(escapeHandler.func({ defaultPrevented: false, repeat: false }), false);
+
+  let escapeCalls = 0;
+  view.escapeRef.current = () => { escapeCalls++; };
+  assert.equal(escapeHandler.func({ defaultPrevented: false, repeat: false }), false);
+  assert.equal(escapeCalls, 1);
+
+  assert.equal(escapeHandler.func({ defaultPrevented: false, repeat: true }), false);
+  assert.equal(escapeCalls, 1);
+
+  assert.equal(escapeHandler.func({ isComposing: true }), undefined);
+  assert.equal(escapeCalls, 1);
 });
