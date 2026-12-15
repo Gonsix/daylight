@@ -481,25 +481,32 @@ test('ribbon icon reuses dashboard in current window, opens a new tab from anoth
   assert.equal(registrations.revealedLeaves[3], registrations.openedLeaves[2].leaf);
 });
 
-test('theme defaults to default, persists, restores from settings, and falls back for invalid values', async () => {
+test('theme defaults to default, persists, migrates legacy IDs, and falls back for invalid values', async () => {
   const first = await loadPlugin();
   assert.equal(first.plugin.settings.theme, 'default');
   assert.equal(first.plugin.store.theme, 'default');
 
-  first.plugin.settings.theme = 'gruvbox-black';
-  await first.plugin.saveSettings();
-  assert.equal(first.registrations.saved.theme, 'gruvbox-black');
-  assert.equal(first.plugin.store.theme, 'gruvbox-black');
+  for (const id of ['gruvbox', 'gruvbox-material'] as const) {
+    first.plugin.settings.theme = id;
+    await first.plugin.saveSettings();
+    assert.equal(first.registrations.saved.theme, id);
+    assert.equal(first.plugin.store.theme, id);
 
-  const restored = await loadPlugin(first.registrations.saved);
-  assert.equal(restored.plugin.settings.theme, 'gruvbox-black');
-  assert.equal(restored.plugin.store.theme, 'gruvbox-black');
+    const restored = await loadPlugin(first.registrations.saved);
+    assert.equal(restored.plugin.settings.theme, id);
+    assert.equal(restored.plugin.store.theme, id);
+  }
 
-  first.plugin.settings.theme = 'gruvbox-material-black';
-  await first.plugin.saveSettings();
-  const restoredMaterial = await loadPlugin(first.registrations.saved);
-  assert.equal(restoredMaterial.plugin.settings.theme, 'gruvbox-material-black');
-  assert.equal(restoredMaterial.plugin.store.theme, 'gruvbox-material-black');
+  for (const [legacy, expected] of [
+    ['gruvbox-black', 'gruvbox'],
+    ['gruvbox-light', 'gruvbox'],
+    ['gruvbox-material-black', 'gruvbox-material'],
+    ['gruvbox-material-light', 'gruvbox-material'],
+  ] as const) {
+    const migrated = await loadPlugin({ theme: legacy });
+    assert.equal(migrated.plugin.settings.theme, expected);
+    assert.equal(migrated.plugin.store.theme, expected);
+  }
 
   for (const saved of [{ theme: 'unknown' }, { theme: 42 }, { theme: '__proto__' }, []]) {
     const invalid = await loadPlugin(saved);
@@ -516,30 +523,30 @@ test('theme setting renders swatch preview, persists changes, localizes default 
   tab.containerEl = { empty() {} };
   tab.display();
 
-  assert.deepEqual(Object.keys(registrations.themeOptions), ['default', 'gruvbox-black', 'gruvbox-material-black']);
+  assert.deepEqual(Object.keys(registrations.themeOptions), ['default', 'gruvbox', 'gruvbox-material']);
   assert.equal(registrations.themeOptions.default, 'Default');
-  assert.equal(registrations.themeOptions['gruvbox-black'], 'GruvBox (Black)');
-  assert.equal(registrations.themeOptions['gruvbox-material-black'], 'GruvBox Material (Black)');
+  assert.equal(registrations.themeOptions.gruvbox, 'GruvBox');
+  assert.equal(registrations.themeOptions['gruvbox-material'], 'GruvBox Material');
   assert.equal(registrations.selectedTheme, 'default');
   assert.equal(registrations.themeDropdownAttrs['data-daylight-setting'], 'theme');
   assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'default');
   assert.equal(registrations.themePreview.spans.length, 6);
 
-  await registrations.changeTheme('gruvbox-black');
-  assert.equal(plugin.settings.theme, 'gruvbox-black');
-  assert.equal(plugin.store.theme, 'gruvbox-black');
-  assert.equal(registrations.saved.theme, 'gruvbox-black');
-  assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'gruvbox-black');
+  await registrations.changeTheme('gruvbox');
+  assert.equal(plugin.settings.theme, 'gruvbox');
+  assert.equal(plugin.store.theme, 'gruvbox');
+  assert.equal(registrations.saved.theme, 'gruvbox');
+  assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'gruvbox');
 
   await registrations.changeLanguage('ja');
   assert.ok(registrations.settingNames.includes('テーマ'));
   assert.equal(registrations.themeOptions.default, 'デフォルト');
 
   plugin.saveData = async () => { throw new Error('save failed'); };
-  await registrations.changeTheme('gruvbox-material-black');
-  assert.equal(plugin.settings.theme, 'gruvbox-black');
-  assert.equal(plugin.store.theme, 'gruvbox-black');
-  assert.equal(registrations.selectedTheme, 'gruvbox-black');
-  assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'gruvbox-black');
+  await registrations.changeTheme('gruvbox-material');
+  assert.equal(plugin.settings.theme, 'gruvbox');
+  assert.equal(plugin.store.theme, 'gruvbox');
+  assert.equal(registrations.selectedTheme, 'gruvbox');
+  assert.equal(registrations.themePreview.getAttribute('data-daylight-theme'), 'gruvbox');
   assert.ok(registrations.notices.length > 0);
 });

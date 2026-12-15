@@ -14,13 +14,16 @@ export interface ThemeDefinition {
  *
  * To add a new theme:
  * 1. Register an entry in `THEME_INFO` below.
- * 2. Add a matching `[data-daylight-theme="<id>"]` block in `styles.css` defining all `REQUIRED_THEME_TOKENS`.
+ * 2. In `styles.css`, define all `REQUIRED_THEME_TOKENS`:
+ *    - For `appearance: 'auto'`, add both `[data-daylight-theme="<id>"]` (`color-scheme: dark;`)
+ *      and `.theme-light ...[data-daylight-theme="<id>"]` (`color-scheme: light;`).
+ *    - For fixed `'dark'` or `'light'`, add `[data-daylight-theme="<id>"]` with matching `color-scheme`.
  * 3. Run `npm run validate` to verify token completeness and contrast ratios.
  */
 export const THEME_INFO = {
   default: { labelKey: 'デフォルト', appearance: 'auto' },
-  'gruvbox-black': { label: 'GruvBox (Black)', appearance: 'dark' },
-  'gruvbox-material-black': { label: 'GruvBox Material (Black)', appearance: 'dark' },
+  gruvbox: { label: 'GruvBox', appearance: 'auto' },
+  'gruvbox-material': { label: 'GruvBox Material', appearance: 'auto' },
 } as const satisfies Record<string, ThemeDefinition>;
 
 export type ThemeId = keyof typeof THEME_INFO;
@@ -78,12 +81,23 @@ export const REQUIRED_THEME_TOKENS = [
 let currentTheme: ThemeId = DEFAULT_THEME;
 const listeners = new Set<() => void>();
 
+const LEGACY_THEME_ALIASES: Record<string, ThemeId> = {
+  'gruvbox-black': 'gruvbox',
+  'gruvbox-light': 'gruvbox',
+  'gruvbox-material-black': 'gruvbox-material',
+  'gruvbox-material-light': 'gruvbox-material',
+};
+
 export function isTheme(value: unknown): value is ThemeId {
   return typeof value === 'string' && Object.hasOwn(THEME_INFO, value);
 }
 
 export function parseTheme(value: unknown): ThemeId {
-  return isTheme(value) ? value : DEFAULT_THEME;
+  if (isTheme(value)) return value;
+  if (typeof value === 'string' && Object.hasOwn(LEGACY_THEME_ALIASES, value)) {
+    return LEGACY_THEME_ALIASES[value];
+  }
+  return DEFAULT_THEME;
 }
 
 export function themeLabel(id: ThemeId): string {

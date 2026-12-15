@@ -46,20 +46,28 @@ function contrastRatio(foreground: string, background: string): number {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-test('theme registry defaults to default and validates registered theme IDs', () => {
+test('theme registry defaults to default, validates registered theme IDs, and migrates legacy IDs', () => {
   assert.equal(DEFAULT_THEME, 'default');
-  assert.deepEqual(THEMES, ['default', 'gruvbox-black', 'gruvbox-material-black']);
+  assert.deepEqual(THEMES, ['default', 'gruvbox', 'gruvbox-material']);
   for (const id of THEMES) {
     assert.equal(isTheme(id), true);
     assert.equal(parseTheme(id), id);
+    assert.equal(THEME_INFO[id].appearance, 'auto');
+  }
+  const legacyCases = [
+    ['gruvbox-black', 'gruvbox'],
+    ['gruvbox-light', 'gruvbox'],
+    ['gruvbox-material-black', 'gruvbox-material'],
+    ['gruvbox-material-light', 'gruvbox-material'],
+  ] as const;
+  for (const [legacy, expected] of legacyCases) {
+    assert.equal(isTheme(legacy), false);
+    assert.equal(parseTheme(legacy), expected);
   }
   for (const invalid of [undefined, null, '', 123, 'unknown', '__proto__', 'constructor', 'toString']) {
     assert.equal(isTheme(invalid), false);
     assert.equal(parseTheme(invalid), 'default');
   }
-  assert.equal(THEME_INFO.default.appearance, 'auto');
-  assert.equal(THEME_INFO['gruvbox-black'].appearance, 'dark');
-  assert.equal(THEME_INFO['gruvbox-material-black'].appearance, 'dark');
 });
 
 test('themeLabel localizes default across all languages and preserves named theme titles', () => {
@@ -68,8 +76,8 @@ test('themeLabel localizes default across all languages and preserves named them
       setLanguage(language);
       const defaultLabel = themeLabel('default');
       assert.ok(defaultLabel.trim().length > 0, `Empty default theme label for ${language}`);
-      assert.equal(themeLabel('gruvbox-black'), 'GruvBox (Black)');
-      assert.equal(themeLabel('gruvbox-material-black'), 'GruvBox Material (Black)');
+      assert.equal(themeLabel('gruvbox'), 'GruvBox');
+      assert.equal(themeLabel('gruvbox-material'), 'GruvBox Material');
     }
   } finally {
     setLanguage('en');
@@ -86,27 +94,27 @@ test('theme store notifies on change, ignores duplicate sets, and binds DOM attr
     setTheme('default');
     assert.equal(calls, 0);
 
-    setTheme('gruvbox-black');
-    assert.equal(getTheme(), 'gruvbox-black');
+    setTheme('gruvbox');
+    assert.equal(getTheme(), 'gruvbox');
     assert.equal(calls, 1);
 
-    setTheme('gruvbox-black');
+    setTheme('gruvbox');
     assert.equal(calls, 1);
 
     stop();
-    setTheme('gruvbox-material-black');
+    setTheme('gruvbox-material');
     assert.equal(calls, 1);
 
     const attrs = new Map<string, string>();
     const mockEl = { setAttribute: (name: string, value: string) => { attrs.set(name, value); } };
-    const unbind = bindThemeAttribute(mockEl, 'gruvbox-black');
-    assert.equal(attrs.get(THEME_ATTR), 'gruvbox-black');
+    const unbind = bindThemeAttribute(mockEl, 'gruvbox');
+    assert.equal(attrs.get(THEME_ATTR), 'gruvbox');
 
     setTheme('default');
     assert.equal(attrs.get(THEME_ATTR), 'default');
 
     unbind();
-    setTheme('gruvbox-material-black');
+    setTheme('gruvbox-material');
     assert.equal(attrs.get(THEME_ATTR), 'default');
   } finally {
     setTheme('default');
@@ -143,14 +151,34 @@ test('styles.css passes policy checks, defines all required tokens per theme, an
 
   for (const id of THEMES) {
     if (id === DEFAULT_THEME) continue;
-    const themeTokens = extractCssTokens(
-      css,
-      new RegExp(`:is\\([^)]+\\)\\[${escapeRegExp(THEME_ATTR)}="${escapeRegExp(id)}"\\]\\s*\\{([^}]+)\\}`),
+    const appearance = THEME_INFO[id].appearance;
+    const basePattern = new RegExp(`(?:^|\\n):is\\([^)]+\\)\\[${escapeRegExp(THEME_ATTR)}="${escapeRegExp(id)}"\\]\\s*\\{([^}]+)\\}`);
+    const baseMatch = css.match(basePattern);
+    assert.ok(baseMatch, `Missing CSS block matching ${basePattern}`);
+    const expectedBaseScheme = appearance === 'auto' ? 'dark' : appearance;
+    assert.match(
+      baseMatch[1],
+      new RegExp(`color-scheme:\\s*${expectedBaseScheme}\\s*;`),
+      `Theme "${id}" missing color-scheme: ${expectedBaseScheme}`,
     );
+    const baseThemeTokens = extractCssTokens(css, basePattern);
     for (const token of REQUIRED_THEME_TOKENS) {
-      assert.ok(themeTokens.has(token), `Theme "${id}" missing CSS token ${token}`);
+      assert.ok(baseThemeTokens.has(token), `Theme "${id}" missing CSS token ${token}`);
     }
-    palettes.push({ name: id, tokens: themeTokens });
+    if (appearance === 'auto') {
+      palettes.push({ name: `${id} (dark)`, tokens: baseThemeTokens });
+      const lightPattern = new RegExp(`(?:^|\\n)\\.theme-light\\s+:is\\([^)]+\\)\\[${escapeRegExp(THEME_ATTR)}="${escapeRegExp(id)}"\\]\\s*\\{([^}]+)\\}`);
+      const lightMatch = css.match(lightPattern);
+      assert.ok(lightMatch, `Missing .theme-light CSS block matching ${lightPattern}`);
+      assert.match(lightMatch[1], /color-scheme:\s*light\s*;/, `Theme "${id}" light block missing color-scheme: light`);
+      const lightThemeTokens = extractCssTokens(css, lightPattern);
+      for (const token of REQUIRED_THEME_TOKENS) {
+        assert.ok(lightThemeTokens.has(token), `Theme "${id}" light block missing CSS token ${token}`);
+      }
+      palettes.push({ name: `${id} (light)`, tokens: lightThemeTokens });
+    } else {
+      palettes.push({ name: id, tokens: baseThemeTokens });
+    }
   }
 
   for (const { name, tokens } of palettes) {

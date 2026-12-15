@@ -58,7 +58,7 @@
   --daylight-status-ink-mix: 60%;
   --daylight-status-ink-base: #15263b;
 }
-:is(.daylight-host, .daylight-app, .daylight-event-modal, .daylight-theme-preview)[data-daylight-theme="gruvbox-black"] {
+:is(.daylight-host, .daylight-app, .daylight-event-modal, .daylight-theme-preview)[data-daylight-theme="gruvbox"] {
   color-scheme: dark;
   accent-color: var(--daylight-accent);
   --daylight-bg: #1d2021;
@@ -106,7 +106,55 @@
   --daylight-shadow-sm: #00000050;
   --daylight-shadow-drawer: #00000045;
 }
-:is(.daylight-host, .daylight-app, .daylight-event-modal, .daylight-theme-preview)[data-daylight-theme="gruvbox-material-black"] {
+.theme-light :is(.daylight-host, .daylight-app, .daylight-event-modal, .daylight-theme-preview)[data-daylight-theme="gruvbox"] {
+  color-scheme: light;
+  accent-color: var(--daylight-accent);
+  --daylight-bg: #f2e5bc;
+  --daylight-surface: #f9f5d7;
+  --daylight-raised: #ebdbb2;
+  --daylight-border: #d5c4a1;
+  --daylight-text: #3c3836;
+  --daylight-muted: #665c54;
+  --daylight-accent: #b57614;
+  --daylight-status-todo: #665c54;
+  --daylight-status-on-going: #076678;
+  --daylight-status-done: #79740e;
+  --daylight-status-on-hold: #b57614;
+  --daylight-status-cancelled: #9d0006;
+  --daylight-status-unknown: #7c6f64;
+  --daylight-status-ink-mix: 85%;
+  --daylight-status-ink-base: #282828;
+  --daylight-kanban-todo: #79740e;
+  --daylight-kanban-on-going: #b57614;
+  --daylight-kanban-done: #8f3f71;
+  --daylight-kanban-on-hold: #af3a03;
+  --daylight-kanban-cancelled: #9d0006;
+  --daylight-parent-target: #8f3f71;
+  --daylight-today: #af3a03;
+  --daylight-now: #9d0006;
+  --daylight-warning: #af3a03;
+  --daylight-selection: #076678;
+  --daylight-selection-bg: #07667814;
+  --daylight-selection-handle-border: #d5e2d8;
+  --daylight-selection-button-bg: #0766781f;
+  --daylight-selection-text: #076678;
+  --daylight-primary-bg: #076678;
+  --daylight-primary-border: #054f5e;
+  --daylight-primary-text: #f9f5d7;
+  --daylight-danger: #9d0006;
+  --daylight-danger-strong: #9d0006;
+  --daylight-danger-subtle: #9d0006;
+  --daylight-switch-track: #d5c4a1;
+  --daylight-switch-active: #79740e;
+  --daylight-switch-knob-active: #f9f5d7;
+  --daylight-focus-ring: #b57614;
+  --daylight-embed-border: #d5c4a1;
+  --daylight-hover-subtle: #3c383614;
+  --daylight-shadow-lg: #3c383624;
+  --daylight-shadow-sm: #3c38361c;
+  --daylight-shadow-drawer: #3c383618;
+}
+:is(.daylight-host, .daylight-app, .daylight-event-modal, .daylight-theme-preview)[data-daylight-theme="gruvbox-material"] {
   color-scheme: dark;
   accent-color: var(--daylight-accent);
   --daylight-bg: #1d2021;
@@ -153,6 +201,54 @@
   --daylight-shadow-lg: #00000070;
   --daylight-shadow-sm: #00000050;
   --daylight-shadow-drawer: #00000045;
+}
+.theme-light :is(.daylight-host, .daylight-app, .daylight-event-modal, .daylight-theme-preview)[data-daylight-theme="gruvbox-material"] {
+  color-scheme: light;
+  accent-color: var(--daylight-accent);
+  --daylight-bg: #f3eac7;
+  --daylight-surface: #f9f5d7;
+  --daylight-raised: #eee0b7;
+  --daylight-border: #ddc7a1;
+  --daylight-text: #654735;
+  --daylight-muted: #756558;
+  --daylight-accent: #b47109;
+  --daylight-status-todo: #756558;
+  --daylight-status-on-going: #45707a;
+  --daylight-status-done: #6c782e;
+  --daylight-status-on-hold: #b47109;
+  --daylight-status-cancelled: #c14a4a;
+  --daylight-status-unknown: #7c6f64;
+  --daylight-status-ink-mix: 85%;
+  --daylight-status-ink-base: #4f3829;
+  --daylight-kanban-todo: #6c782e;
+  --daylight-kanban-on-going: #b47109;
+  --daylight-kanban-done: #945e80;
+  --daylight-kanban-on-hold: #c35e0a;
+  --daylight-kanban-cancelled: #c14a4a;
+  --daylight-parent-target: #945e80;
+  --daylight-today: #c35e0a;
+  --daylight-now: #c14a4a;
+  --daylight-warning: #b47109;
+  --daylight-selection: #45707a;
+  --daylight-selection-bg: #45707a14;
+  --daylight-selection-handle-border: #d9e0d3;
+  --daylight-selection-button-bg: #45707a1f;
+  --daylight-selection-text: #45707a;
+  --daylight-primary-bg: #45707a;
+  --daylight-primary-border: #375a62;
+  --daylight-primary-text: #f9f5d7;
+  --daylight-danger: #c14a4a;
+  --daylight-danger-strong: #c14a4a;
+  --daylight-danger-subtle: #c14a4a;
+  --daylight-switch-track: #ddc7a1;
+  --daylight-switch-active: #6c782e;
+  --daylight-switch-knob-active: #f9f5d7;
+  --daylight-focus-ring: #b47109;
+  --daylight-embed-border: #ddc7a1;
+  --daylight-hover-subtle: #65473514;
+  --daylight-shadow-lg: #65473520;
+  --daylight-shadow-sm: #65473518;
+  --daylight-shadow-drawer: #65473514;
 }
 :is(.daylight-host, .daylight-app, .daylight-event-modal)[data-daylight-theme]:not([data-daylight-theme="default"]) {
   --background-primary: var(--daylight-bg);
