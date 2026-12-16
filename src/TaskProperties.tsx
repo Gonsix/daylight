@@ -9,8 +9,9 @@ import { submitOnCommandEnter } from './shortcuts';
 import { validateTitle } from './create';
 
 type SessionRow = SessionDraft & { id: number };
+export type TaskSaveRef = { current: (() => Promise<string | null>) | null };
 
-export function TaskProperties({ item, store, revision, onSaved, actions, initialSnapshot }: { item:Item; store:DaylightStore; revision:number; onSaved:(path:string)=>void; actions?:React.ReactNode; initialSnapshot?:TaskSnapshot }) {
+export function TaskProperties({ item, store, revision, onSaved, actions, initialSnapshot, saveRef }: { item:Item; store:DaylightStore; revision:number; onSaved:(path:string)=>void; actions?:React.ReactNode; initialSnapshot?:TaskSnapshot; saveRef?:TaskSaveRef }) {
   useLanguage();
   const nextRowId=useRef(1);
   const buildRows=(data:TaskSnapshot|null):SessionRow[]=>data?sessionDraftsFromProperties(data.properties).map(s=>({...s,id:nextRowId.current++})):[];
@@ -21,7 +22,16 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
   const [sessionRows,setSessionRows]=useState<SessionRow[]>(()=>buildRows(initialSnapshot??null));
   const [sessionsDirty,setSessionsDirty]=useState(false);
   const dirty=useRef(false),saving=useRef(false),mounted=useRef(true);
+  const formRef=useRef<HTMLFormElement>(null);
+  const saveActionRef=useRef<()=>Promise<string|null>>(()=>Promise.resolve(saving.current?null:item.path));
+  saveActionRef.current=()=>Promise.resolve(saving.current?null:item.path);
   useEffect(()=>()=>{mounted.current=false;},[]);
+  useEffect(()=>{
+    if(!saveRef)return;
+    const run=()=>saveActionRef.current();
+    saveRef.current=run;
+    return ()=>{if(saveRef.current===run)saveRef.current=null;};
+  },[saveRef]);
   const install=(data:TaskSnapshot)=>{setSnapshot(data);setTitle(data.title??item.title);setChanges({});setTypes({});setSessionRows(buildRows(data));setSessionsDirty(false);dirty.current=false;setError('');};
   useEffect(()=>{
     if(dirty.current||saving.current)return;
@@ -57,6 +67,7 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
   const keys=Array.from(new Set([...TASK_FIELDS,...Object.keys(snapshot.properties),...Object.keys(changes)]));
   const originalTitle=snapshot.title??item.title;
   const titleChanged=title.trim()!==originalTitle;
+  const hasChanges=Boolean(Object.keys(changes).length||sessionsDirty||titleChanged);
   const value=(key:string)=>Object.hasOwn(changes,key)?changes[key]:snapshot.properties[key]??null;
   const type=(key:string)=>propertyType(key,snapshot.properties[key],types[key]||snapshot.types[key]);
   const links=store.items();
@@ -135,8 +146,10 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
     else control=<input type="text" aria-label={label} value={text} onChange={e=>change(key,e.currentTarget.value)} />;
     return <label className="daylight-form-field daylight-property-field" key={key}><span>{label}{kind==='yaml'&&<small>YAML</small>}</span>{control}</label>;
   };
-  return <form className="daylight-task-properties" onKeyDownCapture={e=>submitOnCommandEnter(e,saving.current)} onSubmit={e=>{ void (async () => {
-    e.preventDefault();if(saving.current)return;
+  const save=async():Promise<string|null>=>{
+    if(saving.current)return null;
+    if(!hasChanges)return item.path;
+    if(formRef.current&&typeof formRef.current.reportValidity==='function'&&!formRef.current.reportValidity())return null;
     const patch:PropertyChanges={...changes};
     if(sessionsDirty) {
       delete patch.task_start;
@@ -157,16 +170,21 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
         if(kind==='list'&&typeof raw==='string')patch[key]=raw.split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
         if(kind==='yaml'&&typeof raw==='string')patch[key]=parseYaml(raw)??null;
       }
-    } catch(e){setError((e as Error).message);return;}
+    } catch(e){setError((e as Error).message);return null;}
     saving.current=true;setBusy(true);setError('');let saved=false;
     try {
       const file=await store.updateTask(snapshot,patch,titleChanged?title:undefined);saved=true;
       onSaved(file.path);
       const refreshed=await store.loadTask(file.path);
       if(mounted.current)install(refreshed);
-    } catch(e){if(mounted.current)setError(saved?t("保存済みです。詳細を開き直してください。"):(e as Error).message.replaceAll(t("再読み込みしてください。"),t("詳細を開き直してください。")));}
-    finally {saving.current=false;if(mounted.current)setBusy(false);}
-  })(); }}>
+      return file.path;
+    } catch(e){
+      if(mounted.current)setError(saved?t("保存済みです。詳細を開き直してください。"):(e as Error).message.replaceAll(t("再読み込みしてください。"),t("詳細を開き直してください。")));
+      return null;
+    } finally {saving.current=false;if(mounted.current)setBusy(false);}
+  };
+  saveActionRef.current=save;
+  return <form ref={formRef} className="daylight-task-properties" onKeyDownCapture={saveRef?undefined:e=>submitOnCommandEnter(e,saving.current)} onSubmit={e=>{e.preventDefault();void save();}}>
     <div className="daylight-property-header"><h3>{t("プロパティ")}</h3></div>
     <fieldset disabled={busy} className="daylight-event-fields">
       <label className="daylight-form-field daylight-property-field">
@@ -183,7 +201,7 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
         <button type="button" onClick={()=>setAdding(false)}>×</button>
       </div>:<button type="button" className="daylight-add-property" onClick={()=>setAdding(true)}>{t("＋ プロパティ")}</button>}
       {error&&<p className="daylight-error" role="alert">{error}</p>}
-      <div className="daylight-detail-save-actions">{actions}<button type="submit" className="daylight-save" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy||(!Object.keys(changes).length&&!sessionsDirty&&!titleChanged)}>{busy?t("保存中…"):t("保存")}</button></div>
+      <div className="daylight-detail-save-actions">{actions}<button type="submit" className="daylight-save" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy||!hasChanges}>{busy?t("保存中…"):t("保存")}</button></div>
     </fieldset>
   </form>;
 }

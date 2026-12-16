@@ -583,12 +583,13 @@ test('theme setting renders swatch preview, persists changes, localizes default 
   assert.ok(registrations.notices.length > 0);
 });
 
-test('DaylightView binds a Scope rooted at app.scope and blocks Escape from navigating away', async () => {
+test('DaylightView binds a Scope rooted at app.scope for Escape and sidebar Command+Enter', async () => {
   const { plugin, registrations } = await loadPlugin();
   const view = registrations.view.factory({});
   assert.ok(view.scope);
   assert.equal(view.scope.parent, plugin.app.scope);
-  assert.equal(view.scope.handlers.length, 1);
+  assert.equal(view.scope.handlers.length, 2);
+
   const escapeHandler = view.scope.handlers[0];
   assert.deepEqual([...escapeHandler.modifiers], []);
   assert.equal(escapeHandler.key, 'Escape');
@@ -605,4 +606,21 @@ test('DaylightView binds a Scope rooted at app.scope and blocks Escape from navi
 
   assert.equal(escapeHandler.func({ isComposing: true }), undefined);
   assert.equal(escapeCalls, 1);
+
+  const saveHandler = view.scope.handlers[1];
+  assert.deepEqual([...saveHandler.modifiers], ['Meta']);
+  assert.equal(saveHandler.key, 'Enter');
+
+  assert.equal(saveHandler.func({ defaultPrevented: false, repeat: false }), undefined);
+
+  let saveCalls = 0;
+  view.saveDetailRef.current = () => { saveCalls++; };
+  assert.equal(saveHandler.func({ defaultPrevented: false, repeat: false }), false);
+  assert.equal(saveCalls, 1);
+
+  assert.equal(saveHandler.func({ defaultPrevented: false, repeat: true }), false);
+  assert.equal(saveCalls, 1);
+
+  assert.equal(saveHandler.func({ isComposing: true }), undefined);
+  assert.equal(saveCalls, 1);
 });

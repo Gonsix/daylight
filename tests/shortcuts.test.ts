@@ -3,7 +3,7 @@ i18n.setLanguage('ja');
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { TargetedKeyboardEvent } from 'preact';
-import { confirmRangeOnEnter, handleAppEscapeKeyDown, handleScopeEscape, resolveDashboardEscape, submitOnCommandEnter } from '../src/shortcuts';
+import { confirmRangeOnEnter, handleAppCommandEnterKeyDown, handleAppEscapeKeyDown, handleScopeCommandEnter, handleScopeEscape, resolveDashboardEscape, submitOnCommandEnter } from '../src/shortcuts';
 
 function fixture(patch:Record<string,unknown>={},disabled=false) {
   let submissions=0,prevented=false,stopped=false;
@@ -118,4 +118,86 @@ test('handleAppEscapeKeyDown delegates to DaylightView.scope when managed and pr
   handleAppEscapeKeyDown(repeated.event, { managedByViewScope: false, onEscape: () => escapes++ });
   assert.deepEqual(repeated.result(), { prevented: true, stopped: true });
   assert.equal(escapes, 1);
+});
+
+test('handleScopeCommandEnter saves open sidebar once and ignores closed sidebars, repeats, and IME', () => {
+  let saves = 0;
+  let handler: (() => void) | null = null;
+
+  assert.equal(handleScopeCommandEnter({ defaultPrevented: false, repeat: false }, () => handler), undefined);
+
+  handler = () => { saves++; };
+  assert.equal(handleScopeCommandEnter({ defaultPrevented: false, repeat: false }, () => handler), false);
+  assert.equal(saves, 1);
+
+  assert.equal(handleScopeCommandEnter({ defaultPrevented: false, repeat: true }, () => handler), false);
+  assert.equal(saves, 1);
+
+  assert.equal(handleScopeCommandEnter({ defaultPrevented: true, repeat: false }, () => handler), undefined);
+  for (const ime of [{ isComposing: true }, { nativeEvent: { isComposing: true } }, { keyCode: 229 }]) {
+    assert.equal(handleScopeCommandEnter(ime, () => handler), undefined);
+  }
+  assert.equal(saves, 1);
+});
+
+test('handleAppCommandEnterKeyDown delegates to DaylightView.scope when managed and saves embeds directly', () => {
+  const makeCommandEnter = (patch: Record<string, unknown> = {}, overlaySelector = '') => {
+    let prevented = false, stopped = false;
+    const event = {
+      key: 'Enter', metaKey: true, ctrlKey: false, altKey: false, shiftKey: false,
+      repeat: false, defaultPrevented: false, isComposing: false, nativeEvent: { isComposing: false }, keyCode: 13,
+      currentTarget: { ownerDocument: { querySelector: (sel: string) => overlaySelector && sel.includes(overlaySelector) ? {} : null } },
+      preventDefault: () => { prevented = true; },
+      stopPropagation: () => { stopped = true; },
+      ...patch,
+    };
+    return { event, result: () => ({ prevented, stopped }) };
+  };
+
+  let saves = 0;
+  let handler: (() => void) | null = null;
+
+  const closed = makeCommandEnter();
+  handleAppCommandEnterKeyDown(closed.event, { managedByViewScope: false, getSaveHandler: () => handler });
+  assert.deepEqual(closed.result(), { prevented: false, stopped: false });
+  assert.equal(saves, 0);
+
+  handler = () => { saves++; };
+  const managed = makeCommandEnter();
+  handleAppCommandEnterKeyDown(managed.event, { managedByViewScope: true, getSaveHandler: () => handler });
+  assert.deepEqual(managed.result(), { prevented: false, stopped: false });
+  assert.equal(saves, 0);
+
+  for (const ime of [{ isComposing: true }, { nativeEvent: { isComposing: true } }, { keyCode: 229 }]) {
+    const composing = makeCommandEnter(ime);
+    handleAppCommandEnterKeyDown(composing.event, { managedByViewScope: true, getSaveHandler: () => handler });
+    assert.deepEqual(composing.result(), { prevented: false, stopped: true });
+  }
+  assert.equal(saves, 0);
+
+  for (const key of ['Enter', 'Return']) {
+    const embed = makeCommandEnter({ key });
+    handleAppCommandEnterKeyDown(embed.event, { managedByViewScope: false, getSaveHandler: () => handler });
+    assert.deepEqual(embed.result(), { prevented: true, stopped: true });
+  }
+  assert.equal(saves, 2);
+
+  for (const overlay of ['.modal-container', '.menu', '.suggestion-container', '.popover']) {
+    const blocked = makeCommandEnter({}, overlay);
+    handleAppCommandEnterKeyDown(blocked.event, { managedByViewScope: false, getSaveHandler: () => handler });
+    assert.deepEqual(blocked.result(), { prevented: false, stopped: false });
+  }
+  assert.equal(saves, 2);
+
+  for (const ignored of [{ metaKey: false }, { ctrlKey: true }, { altKey: true }, { shiftKey: true }, { key: 'Escape' }, { defaultPrevented: true }]) {
+    const ev = makeCommandEnter(ignored);
+    handleAppCommandEnterKeyDown(ev.event, { managedByViewScope: false, getSaveHandler: () => handler });
+    assert.deepEqual(ev.result(), { prevented: false, stopped: false });
+  }
+  assert.equal(saves, 2);
+
+  const repeated = makeCommandEnter({ repeat: true });
+  handleAppCommandEnterKeyDown(repeated.event, { managedByViewScope: false, getSaveHandler: () => handler });
+  assert.deepEqual(repeated.result(), { prevented: true, stopped: true });
+  assert.equal(saves, 2);
 });

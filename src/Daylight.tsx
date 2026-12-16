@@ -12,12 +12,13 @@ import { openTaskModal, openProjectModal } from './CreateModal';
 import { isTaskRunning } from './execution';
 import { openDeleteNoteModal } from './DeleteNoteModal';
 import { Kanban, kanbanTasks } from './Kanban';
-import { TaskProperties } from './TaskProperties';
-import { handleAppEscapeKeyDown, resolveDashboardEscape, submitOnCommandEnter } from './shortcuts';
+import { TaskProperties, type TaskSaveRef } from './TaskProperties';
+import { handleAppCommandEnterKeyDown, handleAppEscapeKeyDown, resolveDashboardEscape } from './shortcuts';
 import { centeredScrollTop, dayKey, dayStart, hasSchedule, isActive, isStatus, Item, moveDay, STATUS, Status, TaskTab, timeline, timelineCandidates, timeLabel } from './model';
 import { useTheme, type ThemeId } from './theme';
 
 export type EscapeHandlerRef = { current: (() => void) | null };
+export type DetailSaveHandlerRef = { current: (() => void) | null };
 
 function Icon({ name, size = 16 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -116,20 +117,63 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
   </section>;
 }
 
-function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, revision, onRetarget }: {
+function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, revision, onRetarget, saveRef }: {
   item: Item; store: DaylightStore; draft: string; onDraft: (text: string) => void;
-  onSaved: (text: string) => void; onClose: () => void; onDeleted?: () => void; revision: number; onRetarget:(path:string)=>void;
+  onSaved: (path: string, text: string) => void; onClose: () => void; onDeleted?: () => void; revision: number; onRetarget:(path:string)=>void; saveRef?: DetailSaveHandlerRef;
 }) {
   useLanguage();
   const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
-  const memoSaving=useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const memoSaving=useRef(false), detailSaving=useRef(false), mounted=useRef(true);
+  const heading = useRef<HTMLHeadingElement>(null), taskSaveRef: TaskSaveRef = useRef(null), draftRef = useRef(draft);
+  const saveActionRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  draftRef.current = draft;
+  useEffect(() => () => { mounted.current = false; }, []);
   useEffect(() => { heading.current?.focus(); }, [item.path]);
   useEffect(() => {
     let alive = true;
     store.notes(item.path).then(text => { if (alive) setNotes(text); }).catch(e => { if (alive) setError(errorMessage(e)); });
     return () => { alive = false; };
   }, [item.path, revision]);
+  const saveMemo = async (targetPath: string, text: string) => {
+    if (memoSaving.current || !text.trim()) return;
+    memoSaving.current = true;
+    if (mounted.current) { setBusy(true); setError(''); }
+    try {
+      await store.memo(targetPath, text);
+      onSaved(targetPath, text);
+      const refreshed = await store.notes(targetPath);
+      if (mounted.current) setNotes(refreshed);
+    } catch (e) {
+      if (mounted.current) setError(errorMessage(e));
+      else new Notice(errorMessage(e));
+    } finally {
+      memoSaving.current = false;
+      if (mounted.current) setBusy(false);
+    }
+  };
+  const saveAll = async () => {
+    if (detailSaving.current || memoSaving.current) return;
+    detailSaving.current = true;
+    try {
+      let targetPath = item.path;
+      if (item.kind === 'task' && taskSaveRef.current) {
+        const savedPath = await taskSaveRef.current();
+        if (savedPath === null) return;
+        targetPath = savedPath;
+      }
+      const memoText = draftRef.current;
+      if (memoText.trim()) await saveMemo(targetPath, memoText);
+    } finally {
+      detailSaving.current = false;
+    }
+  };
+  saveActionRef.current = saveAll;
+  useEffect(() => {
+    if (!saveRef) return;
+    const run = () => { void saveActionRef.current(); };
+    saveRef.current = run;
+    return () => { if (saveRef.current === run) saveRef.current = null; };
+  }, [saveRef]);
   const handleDeleted = onDeleted ?? onClose;
   return <aside className="daylight-detail" role="dialog" aria-label={item.title}>
     <div className="daylight-detail-actions"><span>{item.kind === 'task' ? t("タスク") : item.kind === 'event' ? t("予定") : t("プロジェクト")}</span>
@@ -137,7 +181,7 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, rev
       <button className="daylight-icon-button" aria-label={t("詳細を閉じる")} onClick={onClose}><Icon name="close" /></button>
     </div>
     <h2 tabIndex={-1} ref={heading}>{item.title}</h2>
-    {item.kind==='task'?<TaskProperties item={item} store={store} revision={revision} onSaved={onRetarget} actions={<button type="button" className="daylight-detail-delete" onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}/>:<>
+    {item.kind==='task'?<TaskProperties item={item} store={store} revision={revision} onSaved={onRetarget} saveRef={taskSaveRef} actions={<button type="button" className="daylight-detail-delete" onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}/>:<>
     <StatusSelect item={item} store={store} />
     <dl className="daylight-detail-meta">
       {item.projectLabel && <><dt>{t("プロジェクト")}</dt><dd>{item.projectLabel}</dd></>}
@@ -149,12 +193,7 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, rev
     </>}
     <h3>{t("メモ")}</h3>
     {notes && <div className="daylight-notes">{notes}</div>}
-    <form onKeyDownCapture={e=>submitOnCommandEnter(e,memoSaving.current)} onSubmit={e => { void (async () => {
-      e.preventDefault(); if (memoSaving.current || !draft.trim()) return;
-      const text = draft; memoSaving.current=true;setBusy(true); setError('');
-      try { await store.memo(item.path, text); onSaved(text); setNotes(await store.notes(item.path)); }
-      catch (e) { setError((e as Error).message); } finally { memoSaving.current=false;setBusy(false); }
-    })(); }}>
+    <form onSubmit={e => { e.preventDefault(); void saveMemo(item.path, draft); }}>
       <textarea value={draft} onChange={e => onDraft(e.currentTarget.value)} aria-label={t("メモを追記")} placeholder={t("メモを追記…")} rows={4} />
       {error && <p className="daylight-error" role="alert">{error}</p>}
       <div className="daylight-detail-save-actions">{item.kind === 'project' && <button type="button" className="daylight-detail-delete" disabled={busy} onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}<button className="daylight-save" type="submit" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy || !draft.trim()}>{busy ? t("保存中…") : t("追加")}</button></div>
@@ -171,7 +210,7 @@ function Loading({ language, theme }: { language: Language; theme: ThemeId }) {
   </div>;
 }
 
-export function Daylight({ store, initialDate = null, escapeRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef }) {
+export function Daylight({ store, initialDate = null, escapeRef, saveDetailRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const readySnapshot = store.isReady ?? alwaysReady;
@@ -180,10 +219,10 @@ export function Daylight({ store, initialDate = null, escapeRef }: { store: Dayl
   const language = store.language ?? DEFAULT_LANGUAGE;
   const theme = store.theme ?? activeTheme;
   if (!ready) return <Loading language={language} theme={theme} />;
-  return <PreparedDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} />;
+  return <PreparedDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} saveDetailRef={saveDetailRef} />;
 }
 
-function PreparedDashboard({ store, initialDate, escapeRef }: { store: DaylightStore; initialDate: string | null; escapeRef?: EscapeHandlerRef }) {
+function PreparedDashboard({ store, initialDate, escapeRef, saveDetailRef }: { store: DaylightStore; initialDate: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const theme = store.theme ?? activeTheme;
@@ -200,13 +239,13 @@ function PreparedDashboard({ store, initialDate, escapeRef }: { store: DaylightS
   }, []);
   return <div className="daylight-prepared" ref={host}>
     <div className={visible ? '' : 'daylight-pending'} aria-hidden={!visible} inert={!visible}>
-      <DaylightDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} />
+      <DaylightDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} saveDetailRef={saveDetailRef} />
     </div>
     {!visible && <div className="daylight-loading-overlay"><Loading language={store.language ?? DEFAULT_LANGUAGE} theme={theme} /></div>}
   </div>;
 }
 
-function DaylightDashboard({ store, initialDate = null, escapeRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef }) {
+function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const theme = store.theme ?? activeTheme;
@@ -220,6 +259,8 @@ function DaylightDashboard({ store, initialDate = null, escapeRef }: { store: Da
   const [selected, setSelected] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const root = useRef<HTMLDivElement>(null), focusReturn = useRef<HTMLElement | null>(null);
+  const localSaveDetailRef = useRef<(() => void) | null>(null);
+  const activeSaveDetailRef = saveDetailRef ?? localSaveDetailRef;
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(id); }, []);
   const select = (path: string, event?: TargetedMouseEvent<HTMLElement>) => {
     if (event && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void store.open(path, true).catch(e => new Notice(errorMessage(e))); return; }
@@ -283,7 +324,10 @@ function DaylightDashboard({ store, initialDate = null, escapeRef }: { store: Da
   const currentProject = items.find(i => i.path === project);
   const selectedItem = items.find(i => i.path === selected);
   const invalid = scoped.filter(i => i.kind !== 'project' && !hasSchedule(i) && (i.targetDate === day || (i.start !== null && dayKey(i.start) === day)) && (i.kind === 'event' || i.start !== null || i.end !== null));
-  return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} data-daylight-theme={theme} tabIndex={-1} ref={root} onKeyDown={e => handleAppEscapeKeyDown(e, { managedByViewScope: !!escapeRef, onEscape: () => escapeAction.current() })}>
+  return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} data-daylight-theme={theme} tabIndex={-1} ref={root} onKeyDown={e => {
+    handleAppEscapeKeyDown(e, { managedByViewScope: !!escapeRef, onEscape: () => escapeAction.current() });
+    handleAppCommandEnterKeyDown(e, { managedByViewScope: !!saveDetailRef, getSaveHandler: () => activeSaveDetailRef.current });
+  }}>
     <header className="daylight-header">
       <div className="daylight-date-nav"><button className="daylight-icon-button" aria-label={t("前日")} onClick={() => setDay(moveDay(day, -1))}><Icon name="left" /></button>
         <DatePicker day={day} today={dayKey(now)} items={scoped} onChange={setDay} />
@@ -316,9 +360,9 @@ function DaylightDashboard({ store, initialDate = null, escapeRef }: { store: Da
         </section>
       </div>
     </div>
-    {selectedItem && <Details key={selectedItem.path} item={selectedItem} store={store} draft={drafts[selectedItem.path] ?? ''} revision={revision}
+    {selectedItem && <Details key={selectedItem.path} item={selectedItem} store={store} draft={drafts[selectedItem.path] ?? ''} revision={revision} saveRef={activeSaveDetailRef}
       onDraft={text => setDrafts(prev => ({ ...prev, [selectedItem.path]: text }))}
-      onSaved={text => setDrafts(prev => prev[selectedItem.path] === text ? { ...prev, [selectedItem.path]: '' } : prev)} onClose={close}
+      onSaved={(path, text) => setDrafts(prev => prev[path] === text ? { ...prev, [path]: '' } : prev)} onClose={close}
       onDeleted={() => { if (selectedItem.kind === 'project' && project === selectedItem.path) setProject(null); close(); }}
       onRetarget={path=>{const previous=selectedItem.path;setSelected(path);if(path!==previous)setDrafts(prev=>{if(!Object.hasOwn(prev,previous))return prev;const next={...prev,[path]:prev[previous]};delete next[previous];return next;});}} />}
     {selected && !selectedItem && <div className="daylight-error" role="alert">{t("ノートが見つかりません。")}<button onClick={close}>{t("閉じる")}</button></div>}

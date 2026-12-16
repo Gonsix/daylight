@@ -733,3 +733,384 @@ test('project card clicks filter tasks without opening sidebar, Escape clears de
 
   root.unmount();
 });
+
+test('Command+Enter saves open detail sidebar sequentially across properties and memo regardless of focus', async () => {
+  const result = await build({
+    stdin: {
+      contents: "export { Daylight } from './src/Daylight'; export { setLanguage } from './src/i18n'; export { createRoot } from 'preact/compat/client'; export * as React from 'preact/compat';",
+      resolveDir: process.cwd(),
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    format: 'cjs',
+    platform: 'node',
+    external: ['obsidian'],
+  });
+
+  type Listener = (event: any) => void;
+  class MiniNode {
+    parentNode: MiniNode | null = null;
+    childNodes: MiniNode[] = [];
+    constructor(public nodeType: number, public ownerDocument: MiniDocument) {}
+    get firstChild(): MiniNode | null { return this.childNodes[0] ?? null; }
+    get nextSibling(): MiniNode | null {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.childNodes.indexOf(this);
+      return idx >= 0 ? this.parentNode.childNodes[idx + 1] ?? null : null;
+    }
+    get isConnected(): boolean {
+      let cur: MiniNode | null = this;
+      while (cur) {
+        if (cur === this.ownerDocument.body) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+    get textContent(): string {
+      if (this.nodeType === 3) return (this as unknown as MiniText).data;
+      return this.childNodes.map(c => c.textContent).join('');
+    }
+    contains(other: MiniNode | null): boolean {
+      let cur: MiniNode | null = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    }
+  }
+  class MiniText extends MiniNode {
+    constructor(public data: string, doc: MiniDocument) { super(3, doc); }
+  }
+  class MiniElement extends MiniNode {
+    localName: string;
+    namespaceURI = 'http://www.w3.org/1999/xhtml';
+    attrs = new Map<string, string>();
+    listeners = new Map<string, { fn: Listener; capture: boolean }[]>();
+    style: Record<string, any> = { cssText: '', setProperty: (k: string, v: string) => { this.style[k] = v; } };
+    value = '';
+    disabled = false;
+    checked = false;
+    selected = false;
+    scrollTop = 0;
+    clientHeight = 500;
+    scrollHeight = 1440;
+    offsetHeight = 1440;
+    clientTop = 0;
+    onclick = null; onkeydown = null; onchange = null; oninput = null;
+    onfocus = null; onblur = null; onpointerdown = null; onpointermove = null;
+    onpointerup = null; onpointercancel = null; oncontextmenu = null;
+    ondragstart = null; ondragover = null; ondragleave = null; ondrop = null;
+    ondragend = null; onsubmit = null;
+    constructor(tag: string, doc: MiniDocument, ns?: string) {
+      super(1, doc);
+      this.localName = tag.toLowerCase();
+      if (ns) this.namespaceURI = ns;
+    }
+    set className(v: string) { this.setAttribute('class', v); }
+    get className(): string { return this.getAttribute('class') ?? ''; }
+    setAttribute(name: string, value: unknown) { this.attrs.set(name.toLowerCase(), String(value)); }
+    removeAttribute(name: string) { this.attrs.delete(name.toLowerCase()); }
+    getAttribute(name: string): string | null { return this.attrs.get(name.toLowerCase()) ?? null; }
+    appendChild(child: MiniNode): MiniNode { return this.insertBefore(child, null); }
+    insertBefore(child: MiniNode, before: MiniNode | null): MiniNode {
+      if (child.parentNode && 'removeChild' in child.parentNode) (child.parentNode as MiniElement).removeChild(child);
+      child.parentNode = this;
+      const idx = before ? this.childNodes.indexOf(before) : -1;
+      if (idx >= 0) this.childNodes.splice(idx, 0, child);
+      else this.childNodes.push(child);
+      return child;
+    }
+    removeChild(child: MiniNode): MiniNode {
+      const idx = this.childNodes.indexOf(child);
+      if (idx >= 0) this.childNodes.splice(idx, 1);
+      child.parentNode = null;
+      return child;
+    }
+    addEventListener(type: string, fn: Listener, capture = false) {
+      const list = this.listeners.get(type) ?? [];
+      list.push({ fn, capture: Boolean(capture) });
+      this.listeners.set(type, list);
+    }
+    removeEventListener(type: string, fn: Listener, capture = false) {
+      const list = this.listeners.get(type);
+      if (!list) return;
+      this.listeners.set(type, list.filter(item => item.fn !== fn || item.capture !== Boolean(capture)));
+    }
+    matches(selector: string): boolean {
+      return selector.split(',').some(part => {
+        const token = part.trim();
+        if (!token) return false;
+        const classes = [...token.matchAll(/\.([a-zA-Z0-9_-]+)/g)].map(m => m[1]);
+        const attrMatch = token.match(/\[([a-zA-Z0-9_-]+)="([^"]*)"\]/);
+        const tag = token.replace(/\.[a-zA-Z0-9_-]+/g, '').replace(/\[[^\]]+\]/g, '').trim();
+        if (tag && this.localName !== tag.toLowerCase()) return false;
+        const elClasses = (this.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+        if (classes.some(c => !elClasses.includes(c))) return false;
+        if (attrMatch && this.getAttribute(attrMatch[1]) !== attrMatch[2]) return false;
+        return true;
+      });
+    }
+    closest(selector: string): MiniElement | null {
+      let cur: MiniNode | null = this;
+      while (cur && cur.nodeType === 1) {
+        if ((cur as MiniElement).matches(selector)) return cur as MiniElement;
+        cur = cur.parentNode;
+      }
+      return null;
+    }
+    querySelectorAll(selector: string): MiniElement[] {
+      const found: MiniElement[] = [];
+      const walk = (node: MiniNode) => {
+        for (const child of node.childNodes) {
+          if (child.nodeType === 1) {
+            const el = child as MiniElement;
+            if (el.matches(selector)) found.push(el);
+            walk(el);
+          }
+        }
+      };
+      walk(this);
+      return found;
+    }
+    querySelector(selector: string): MiniElement | null { return this.querySelectorAll(selector)[0] ?? null; }
+    getBoundingClientRect() { return { top: 0, left: 0, bottom: 500, right: 500, width: 500, height: 500 }; }
+    focus() { this.ownerDocument.activeElement = this; }
+    reportValidity() { return true; }
+    dispatch(type: string, props: Record<string, any> = {}) {
+      const path: MiniElement[] = [];
+      let cur: MiniNode | null = this;
+      while (cur && cur.nodeType === 1) { path.unshift(cur as MiniElement); cur = cur.parentNode; }
+      const event: any = {
+        type,
+        target: this,
+        currentTarget: this,
+        defaultPrevented: false,
+        propagationStopped: false,
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        shiftKey: false,
+        repeat: false,
+        isComposing: false,
+        preventDefault() { this.defaultPrevented = true; },
+        stopPropagation() { this.propagationStopped = true; },
+        ...props,
+      };
+      for (const el of path) {
+        if (event.propagationStopped) break;
+        event.currentTarget = el;
+        for (const entry of [...(el.listeners.get(type) ?? [])]) {
+          if (entry.capture) entry.fn.call(el, event);
+        }
+      }
+      for (let i = path.length - 1; i >= 0; i--) {
+        if (event.propagationStopped) break;
+        const el = path[i];
+        event.currentTarget = el;
+        for (const entry of [...(el.listeners.get(type) ?? [])]) {
+          if (!entry.capture) entry.fn.call(el, event);
+        }
+      }
+      return event;
+    }
+  }
+  class MiniDocument {
+    defaultView: any = null;
+    body!: MiniElement;
+    activeElement: MiniElement | null = null;
+    constructor() { this.body = new MiniElement('body', this); }
+    createElement(tag: string) { return new MiniElement(tag, this); }
+    createElementNS(ns: string, tag: string) { return new MiniElement(tag, this, ns); }
+    createTextNode(text: string) { return new MiniText(text, this); }
+    querySelector(selector: string) { return this.body.querySelector(selector); }
+    addEventListener() {}
+    removeEventListener() {}
+  }
+
+  const doc = new MiniDocument();
+  const win: any = {
+    document: doc,
+    setTimeout,
+    clearTimeout,
+    setInterval: () => 0,
+    clearInterval: () => {},
+    requestAnimationFrame: (cb: () => void) => setTimeout(cb, 0),
+    cancelAnimationFrame: (id: number) => clearTimeout(id),
+    ResizeObserver: class { observe() {} disconnect() {} },
+    Node: MiniNode,
+  };
+  doc.defaultView = win;
+
+  const module = { exports: {} as any };
+  const require = createRequire(path.join(process.cwd(), 'package.json'));
+  vm.runInNewContext(result.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: (id: string) => id === 'obsidian' ? { Notice: class {}, Modal: class {}, Platform: { isPhone: false }, Menu: class {}, parseYaml: JSON.parse, stringifyYaml: JSON.stringify } : require(id),
+    window: win,
+    document: doc,
+    console,
+    Intl,
+    Date,
+    setTimeout,
+    clearTimeout,
+  });
+  module.exports.setLanguage('ja');
+
+  let rows: Item[] = [
+    { path: 'notes/T1.md', title: '元のタスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: null, projectLabel: '', archived: false },
+  ];
+  let rev = 1;
+  const listeners = new Set<() => void>();
+  const bump = () => { rev++; for (const fn of listeners) fn(); };
+  const notesMap = new Map<string, string>();
+  const calls: string[] = [];
+  const updatedTasks: { path: string; patch: Record<string, unknown>; nextTitle?: string }[] = [];
+  const savedMemos: { path: string; text: string }[] = [];
+  const store = {
+    subscribe: (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn); }; },
+    snapshot: () => rev,
+    items: () => rows,
+    cachedNotes: async (p: string) => notesMap.get(p) ?? '',
+    notes: async (p: string) => notesMap.get(p) ?? '',
+    loadTask: async (taskPath: string) => {
+      const current = rows.find(r => r.path === taskPath);
+      return { path: taskPath, title: current?.title ?? '', properties: { tags: ['task'], status: current?.status ?? 'todo' }, types: {} };
+    },
+    updateTask: async (snapshot: { path: string; title?: string }, patch: Record<string, unknown>, nextTitle?: string) => {
+      calls.push(`updateTask:${snapshot.path}->${nextTitle ?? snapshot.title ?? ''}`);
+      updatedTasks.push({ path: snapshot.path, patch, nextTitle });
+      const nextPath = nextTitle ? `notes/${nextTitle}.md` : snapshot.path;
+      rows = rows.map(r => r.path === snapshot.path ? { ...r, path: nextPath, title: nextTitle ?? r.title } : r);
+      const existingNote = notesMap.get(snapshot.path);
+      if (existingNote !== undefined && nextPath !== snapshot.path) {
+        notesMap.set(nextPath, existingNote);
+        notesMap.delete(snapshot.path);
+      }
+      bump();
+      return { path: nextPath };
+    },
+    memo: async (notePath: string, text: string) => {
+      calls.push(`memo:${notePath}:${text}`);
+      savedMemos.push({ path: notePath, text });
+      notesMap.set(notePath, `${notesMap.get(notePath) ?? ''}\n${text}`.trim());
+      bump();
+    },
+  };
+
+  const container = doc.createElement('div');
+  doc.body.appendChild(container);
+  const saveDetailRef: { current: (() => void) | null } = { current: null };
+  const escapeRef: { current: (() => void) | null } = { current: null };
+  const root = module.exports.createRoot(container);
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) await new Promise(resolve => setTimeout(resolve, 10));
+  };
+
+  const triggerSave = () => {
+    const fn = saveDetailRef.current;
+    assert.ok(fn);
+    fn();
+  };
+  const triggerEscape = () => {
+    const fn = escapeRef.current;
+    assert.ok(fn);
+    fn();
+  };
+
+  root.render(module.exports.React.createElement(module.exports.Daylight, { store, initialDate: '2026-11-06', escapeRef, saveDetailRef }));
+  await flush();
+
+  // Closed sidebar leaves saveDetailRef null.
+  assert.equal(saveDetailRef.current, null);
+
+  // Open task sidebar; focus is on heading outside both forms.
+  container.querySelector('.daylight-kanban-card')!.dispatch('click');
+  await flush();
+  assert.ok(saveDetailRef.current);
+  assert.equal(doc.activeElement?.localName, 'h2');
+
+  // Edit title only (without focusing inside the form), then save via Command+Enter handler.
+  const titleInput = container.querySelector('[aria-label="タイトル"]')!;
+  titleInput.value = '変更後タスク';
+  titleInput.dispatch('input');
+  await flush();
+  doc.body.focus();
+  triggerSave();
+  await flush();
+  assert.deepEqual(calls, ['updateTask:notes/T1.md->変更後タスク']);
+  assert.equal(savedMemos.length, 0);
+  assert.equal(container.querySelector('.daylight-detail')?.getAttribute('aria-label'), '変更後タスク');
+
+  // Edit memo only and trigger Command+Enter handler: does not call updateTask again.
+  const memoBox = container.querySelector('[aria-label="メモを追記"]')!;
+  memoBox.value = '単独メモ';
+  memoBox.dispatch('input');
+  await flush();
+  container.querySelector('.daylight-app')!.focus();
+  triggerSave();
+  await flush();
+  assert.deepEqual(savedMemos, [{ path: 'notes/変更後タスク.md', text: '単独メモ' }]);
+  assert.equal(updatedTasks.length, 1);
+  assert.equal(container.querySelector('[aria-label="メモを追記"]')!.value, '');
+
+  // Edit BOTH title (rename) AND memo while memo has focus: updateTask saves & renames first, then memo appends to renamed path.
+  container.querySelector('[aria-label="タイトル"]')!.value = '最終タスク';
+  container.querySelector('[aria-label="タイトル"]')!.dispatch('input');
+  container.querySelector('[aria-label="メモを追記"]')!.value = '同時メモ';
+  container.querySelector('[aria-label="メモを追記"]')!.dispatch('input');
+  await flush();
+  container.querySelector('[aria-label="メモを追記"]')!.focus();
+  triggerSave();
+  await flush();
+  assert.deepEqual(calls.slice(-2), ['updateTask:notes/変更後タスク.md->最終タスク', 'memo:notes/最終タスク.md:同時メモ']);
+  assert.equal(container.querySelector('[aria-label="メモを追記"]')!.value, '');
+  assert.equal(container.querySelector('.daylight-detail')?.getAttribute('aria-label'), '最終タスク');
+
+  // Invalid task title with dirty memo stops before saving memo and keeps memo draft intact.
+  container.querySelector('[aria-label="タイトル"]')!.value = '   ';
+  container.querySelector('[aria-label="タイトル"]')!.dispatch('input');
+  container.querySelector('[aria-label="メモを追記"]')!.value = '残るメモ';
+  container.querySelector('[aria-label="メモを追記"]')!.dispatch('input');
+  await flush();
+  triggerSave();
+  await flush();
+  assert.equal(savedMemos.length, 2);
+  assert.equal(container.querySelector('[aria-label="メモを追記"]')!.value, '残るメモ');
+  assert.ok(container.querySelector('.daylight-detail')?.querySelector('.daylight-error'));
+
+  // Embedded mode (no saveDetailRef): Command+Enter on .daylight-app saves when no Obsidian overlay is open.
+  root.render(module.exports.React.createElement(module.exports.Daylight, { store, initialDate: '2026-11-06' }));
+  await flush();
+  container.querySelector('[aria-label="タイトル"]')!.value = '最終タスク';
+  container.querySelector('[aria-label="タイトル"]')!.dispatch('input');
+  await flush();
+
+  const overlay = doc.createElement('div');
+  overlay.className = 'modal-container';
+  doc.body.appendChild(overlay);
+  const blocked = container.querySelector('.daylight-app')!.dispatch('keydown', { key: 'Enter', metaKey: true });
+  await flush();
+  assert.equal(blocked.defaultPrevented, false);
+  assert.equal(savedMemos.length, 2);
+
+  doc.body.removeChild(overlay);
+  const saved = container.querySelector('.daylight-app')!.dispatch('keydown', { key: 'Enter', metaKey: true });
+  await flush();
+  assert.equal(saved.defaultPrevented, true);
+  assert.equal(saved.propagationStopped, true);
+  assert.deepEqual(savedMemos[2], { path: 'notes/最終タスク.md', text: '残るメモ' });
+
+  // Closing the sidebar clears saveDetailRef.current back to null.
+  root.render(module.exports.React.createElement(module.exports.Daylight, { store, initialDate: '2026-11-06', escapeRef, saveDetailRef }));
+  await flush();
+  assert.ok(saveDetailRef.current);
+  triggerEscape();
+  await flush();
+  assert.equal(container.querySelector('.daylight-detail'), null);
+  assert.equal(saveDetailRef.current, null);
+
+  root.unmount();
+});

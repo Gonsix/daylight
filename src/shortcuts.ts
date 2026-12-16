@@ -86,6 +86,78 @@ export function handleAppEscapeKeyDown(
   if (!event.repeat) options.onEscape();
 }
 
+export function isCommandEnter(event: {
+  key?: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+}): boolean {
+  return Boolean(event.metaKey) && !event.ctrlKey && !event.altKey && !event.shiftKey && ['Enter', 'Return'].includes(event.key ?? '');
+}
+
+/**
+ * Obsidian View.scope handler for Command+Enter while the detail sidebar is open.
+ * Returns `undefined` when no sidebar is open so Obsidian handles the shortcut normally;
+ * returns `false` when a sidebar is open to save (once per press) and block `app.scope`.
+ */
+export function handleScopeCommandEnter(
+  event: {
+    defaultPrevented?: boolean;
+    repeat?: boolean;
+    isComposing?: boolean;
+    nativeEvent?: { isComposing?: boolean };
+    keyCode?: number;
+  },
+  getSaveHandler: () => (() => void) | null | undefined,
+): false | undefined {
+  if (event.defaultPrevented || isImeComposition(event)) return undefined;
+  const save = getSaveHandler();
+  if (!save) return undefined;
+  if (!event.repeat) save();
+  return false;
+}
+
+/**
+ * DOM onKeyDown handler on `.daylight-app` for Command+Enter.
+ * - Stops propagation (without preventDefault) during IME composition when a sidebar is open.
+ * - In DaylightView (`managedByViewScope: true`), lets non-composing Command+Enter bubble to
+ *   Obsidian's Keymap so pushed Modal/Menu/Popover scopes win before DaylightView.scope.
+ * - In embeds/standalone (`managedByViewScope: false`), invokes the sidebar save handler directly
+ *   when no Obsidian overlay is open.
+ */
+export function handleAppCommandEnterKeyDown(
+  event: {
+    key: string;
+    metaKey: boolean;
+    ctrlKey: boolean;
+    altKey: boolean;
+    shiftKey: boolean;
+    repeat: boolean;
+    defaultPrevented: boolean;
+    isComposing?: boolean;
+    nativeEvent?: { isComposing?: boolean };
+    keyCode?: number;
+    currentTarget: { ownerDocument?: Pick<Document, 'querySelector'> | null } | null;
+    preventDefault: () => void;
+    stopPropagation: () => void;
+  },
+  options: { managedByViewScope: boolean; getSaveHandler: () => (() => void) | null | undefined },
+): void {
+  if (!isCommandEnter(event) || event.defaultPrevented) return;
+  const save = options.getSaveHandler();
+  if (!save) return;
+  if (isImeComposition(event)) {
+    event.stopPropagation();
+    return;
+  }
+  if (options.managedByViewScope) return;
+  if (hasOpenObsidianOverlay(event.currentTarget?.ownerDocument)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat) save();
+}
+
 /** Submit through the normal form path so validation and save guards still apply. */
 export function submitOnCommandEnter(event:TargetedKeyboardEvent<HTMLFormElement>,blocked=false):void {
   if(!event.metaKey||event.ctrlKey||event.altKey||event.shiftKey||!['Enter','Return'].includes(event.key)

@@ -4,7 +4,7 @@ import React from 'preact/compat';
 import { createRoot } from 'preact/compat/client';
 type Root = ReturnType<typeof createRoot>;
 import { ItemView, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, Scope, Setting, WorkspaceLeaf, addIcon, parseYaml, requireApiVersion } from 'obsidian';
-import { Daylight, type EscapeHandlerRef } from './Daylight';
+import { Daylight, type DetailSaveHandlerRef, type EscapeHandlerRef } from './Daylight';
 import { DaylightStore } from './store';
 import { validDay } from './model';
 import { DAYLIGHT_ICON, DAYLIGHT_ICON_SVG } from './icon';
@@ -13,7 +13,7 @@ import { DEFAULT_REMINDER_MINUTES, isReminderMinute, parseReminderMinute } from 
 import { startEventReminders } from './reminders';
 import { isReminderTone, REMINDER_TONES, ReminderSound, type ReminderTone } from './reminder-sound';
 import { applyThemeAttribute, bindThemeAttribute, DEFAULT_THEME, isTheme, parseTheme, setTheme, THEMES, themeLabel, type ThemeId } from './theme';
-import { handleScopeEscape } from './shortcuts';
+import { handleScopeCommandEnter, handleScopeEscape } from './shortcuts';
 
 const timerHost = window;
 
@@ -231,19 +231,21 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { error: b
   componentDidCatch(error: Error) { console.error('Daylight:', error); }
   render() { return this.state.error ? <p className="daylight-error" role="alert">{t("表示できませんでした。ビューを開き直してください。")}</p> : this.props.children; }
 }
-function render(root: Root, store: DaylightStore, date: string | null = null, escapeRef?: EscapeHandlerRef) {
-  root.render(<Boundary><Daylight store={store} initialDate={date} escapeRef={escapeRef} /></Boundary>);
+function render(root: Root, store: DaylightStore, date: string | null = null, escapeRef?: EscapeHandlerRef, saveDetailRef?: DetailSaveHandlerRef) {
+  root.render(<Boundary><Daylight store={store} initialDate={date} escapeRef={escapeRef} saveDetailRef={saveDetailRef} /></Boundary>);
 }
 class DaylightView extends ItemView {
   private root: Root | null = null;
   private stopTheme: (() => void) | null = null;
   private escapeRef: EscapeHandlerRef = { current: null };
+  private saveDetailRef: DetailSaveHandlerRef = { current: null };
   constructor(leaf: WorkspaceLeaf, private store: DaylightStore) {
     super(leaf);
     if (typeof Scope === 'function') {
       const parentScope = (this.app ?? this.store.app)?.scope;
       this.scope = new Scope(parentScope);
       this.scope.register([], 'Escape', evt => handleScopeEscape(evt, () => this.escapeRef.current?.()));
+      this.scope.register(['Meta'], 'Enter', evt => handleScopeCommandEnter(evt, () => this.saveDetailRef.current));
     }
   }
   getViewType() { return VIEW_TYPE; }
@@ -252,9 +254,9 @@ class DaylightView extends ItemView {
   async onOpen() {
     this.contentEl.empty(); this.contentEl.addClass('daylight-host');
     this.stopTheme = bindThemeAttribute(this.contentEl, this.store.theme);
-    this.root = createRoot(this.contentEl); render(this.root, this.store, null, this.escapeRef);
+    this.root = createRoot(this.contentEl); render(this.root, this.store, null, this.escapeRef, this.saveDetailRef);
   }
-  async onClose() { this.escapeRef.current = null; this.stopTheme?.(); this.stopTheme = null; this.root?.unmount(); this.root = null; }
+  async onClose() { this.escapeRef.current = null; this.saveDetailRef.current = null; this.stopTheme?.(); this.stopTheme = null; this.root?.unmount(); this.root = null; }
 }
 class DaylightEmbed extends MarkdownRenderChild {
   private root: Root | null = null;
