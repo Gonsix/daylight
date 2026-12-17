@@ -58,6 +58,7 @@ function StatusSelect({ item, store }: { item: Item; store: DaylightStore }) {
 function Timeline({ items, day, now, store, onSelect, projectPath }: { items: Item[]; day: string; now: number; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; projectPath: string }) {
   useLanguage();
   const candidates = useMemo(() => timelineCandidates(items, day), [items, day]);
+  const allDay = useMemo(() => candidates.filter(item => item.allDay), [candidates]);
   const running = useMemo(() => candidates.some(isTaskRunning), [candidates]);
   const timelineNow = running ? now : 0;
   const slots = useMemo(() => timeline(candidates, day, timelineNow), [candidates, day, timelineNow]);
@@ -89,8 +90,18 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
     return () => { observer.disconnect(); if (frame !== null) win.cancelAnimationFrame(frame); };
   }, [day, firstHour]);
   const nowMinute = (now - dayStart(day)) / 60000;
+  const count = slots.length + allDay.length;
   return <section className="daylight-panel daylight-schedule">
-    <div className="daylight-section-head"><h2>{t("タイムライン")}</h2><span className="daylight-count">{slots.length}</span><button className="daylight-icon-button daylight-add-event" aria-label={t("予定を追加")} onClick={() => openEventModal(store,rangeDateTimes(day,{start:540,end:600}),projectPath)}>＋</button></div>
+    <div className="daylight-section-head"><h2>{t("タイムライン")}</h2><span className="daylight-count">{count}</span><button className="daylight-icon-button daylight-add-event" aria-label={t("予定を追加")} onClick={() => openEventModal(store,rangeDateTimes(day,{start:540,end:600}),projectPath)}>＋</button></div>
+    {!!allDay.length && <div className="daylight-all-day">
+      <span>{t("終日")}</span>
+      <div className="daylight-all-day-events">
+        {allDay.map(item => <button key={item.path} className="daylight-slot daylight-slot-event" style={stateColor(item)}
+          title={[item.title, t("終日"), item.projectLabel].filter(Boolean).join(' · ')} onClick={e => onSelect(item.path, e)}>
+          <span className="daylight-slot-heading"><Icon name="event" size={13} /><strong>{item.title}</strong></span>
+        </button>)}
+      </div>
+    </div>}
     <div className="daylight-timeline-scroll" ref={scroller}>
       <div className="daylight-timeline" style={{ height: total + 28 }}>
         {Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i).map(hour =>
@@ -111,7 +122,7 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
           </article>)}
           {day === dayKey(now) && nowMinute >= start && nowMinute <= lastHour * 60 && <div className="daylight-now" style={{ top: nowMinute - start }}><span /></div>}
         </TimeSelection>
-        {!slots.length && <span className="daylight-timeline-empty">{t("予定なし")}</span>}
+        {!count && <span className="daylight-timeline-empty">{t("予定なし")}</span>}
       </div>
     </div>
   </section>;
@@ -185,9 +196,12 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, rev
     <StatusSelect item={item} store={store} />
     <dl className="daylight-detail-meta">
       {item.projectLabel && <><dt>{t("プロジェクト")}</dt><dd>{item.projectLabel}</dd></>}
-      {item.targetDate && <><dt>{t("予定日")}</dt><dd>{item.targetDate}</dd></>}
-      {item.start !== null && <><dt>{t("開始")}</dt><dd>{dayKey(item.start)} {timeLabel(item.start)}</dd></>}
-      {item.end !== null && <><dt>{t("終了")}</dt><dd>{dayKey(item.end)} {timeLabel(item.end)}</dd></>}
+        {item.allDay && hasSchedule(item) ? <><dt>{t("終日")}</dt><dd>{dayKey(item.start!)}
+          {dayKey(item.start!) !== dayKey(item.end! - 1) && ` – ${dayKey(item.end! - 1)}`}</dd></> : <>
+          {item.targetDate && <><dt>{t("予定日")}</dt><dd>{item.targetDate}</dd></>}
+          {item.start !== null && <><dt>{t("開始")}</dt><dd>{dayKey(item.start)} {timeLabel(item.start)}</dd></>}
+          {item.end !== null && <><dt>{t("終了")}</dt><dd>{dayKey(item.end)} {timeLabel(item.end)}</dd></>}
+        </>}
       {item.due !== null && <><dt>{t("締切")}</dt><dd>{dayKey(item.due)} {timeLabel(item.due)}</dd></>}
     </dl>
     </>}

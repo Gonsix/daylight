@@ -1,6 +1,6 @@
 import { isRecord, stringList, hasControlCharacters } from './value';
 import { t } from './i18n';
-import { appendMemo, dateTime, dayKey, dayStart, isStatus, Status, timeLabel, validDay } from './model';
+import { appendMemo, dateTime, dayKey, dayStart, isStatus, moveDay, Status, timeLabel, validDay } from './model';
 
 export interface TimeRange { start: number; end: number; }
 export const TIME_STEP = 30;
@@ -31,8 +31,22 @@ export function rangeDateTimes(day: string, range: TimeRange) {
 }
 export interface EventInput {
   title: string; start: string; end: string; status: string; projectPath: string; memo: string;
+  /** All-day inputs use inclusive local dates. Stored schedules always end exclusively. */
+  allDay?: boolean;
   reminderMinutes?: number[];
   remindersEnabled?: boolean;
+}
+export function allDayDates(start: string, end: string) {
+  const first = start.slice(0, 10), last = end.slice(0, 10);
+  const midnight = /^T00:00(:00)?$/.test(end.slice(10));
+  return { start: first, end: midnight && last > first && validDay(last) ? moveDay(last, -1) : last };
+}
+export function eventDateTimes({ start, end, allDay }: EventInput) {
+  if (!allDay) return { start, end };
+  return {
+    start: validDay(start) ? `${start}T00:00` : '',
+    end: validDay(end) ? `${moveDay(end, 1)}T00:00` : '',
+  };
 }
 export const MINUTE_MS = 60_000;
 export const DEFAULT_REMINDER_MINUTES = 10;
@@ -59,7 +73,8 @@ export function validateEvent(input: EventInput): { title: string; start: string
   if (!title) throw new Error(t("タイトルを入力してください。"));
   if (/[\\/:*?"<>|#^[\]]/.test(title) || hasControlCharacters(title) || /\.$/.test(title)) throw new Error(t("タイトルにファイル名で使えない記号が含まれています。"));
   if (title.length > 120) throw new Error(t("タイトルは120文字以内にしてください。"));
-  const start = dateTime(input.start), end = dateTime(input.end);
+  const range = eventDateTimes(input);
+  const start = dateTime(range.start), end = dateTime(range.end);
   if (start === null || end === null) throw new Error(t("開始・終了日時を入力してください。"));
   if (start % 60000 || end % 60000) throw new Error(t("時刻は1分単位で指定してください。"));
   if (end <= start) throw new Error(t("終了日時は開始日時より後にしてください。"));
@@ -79,13 +94,18 @@ export function eventDocument(content: string, yaml: YamlAdapter) {
   if (!tags.includes('event') || tags.includes('task') || tags.includes('project')) throw new Error(t("予定ノートではないため編集できません。"));
   return { fm, body: content.slice(match[0].length), newline: content.includes('\r\n') ? '\r\n' : '\n' };
 }
-export function updateEventDocument(content: string, input: EventInput, project: unknown, yaml: YamlAdapter, stamp: string): string {
-  const checked = validateEvent(input), { fm, body, newline } = eventDocument(content, yaml);
+function setEventProperties(fm: Record<string, unknown>, input: EventInput, checked: ReturnType<typeof validateEvent>, project: unknown) {
   fm.status = checked.status; fm.target_date = checked.start.slice(0, 10);
   fm.schedule_start = checked.start; fm.schedule_end = checked.end; fm.project = project;
+  if (input.allDay) fm.all_day = true;
+  else delete fm.all_day;
   fm.reminder_minutes = checked.reminderMinutes ?? null;
   if (input.remindersEnabled === false) fm.reminders_enabled = false;
   else if (input.remindersEnabled === true) delete fm.reminders_enabled;
+}
+export function updateEventDocument(content: string, input: EventInput, project: unknown, yaml: YamlAdapter, stamp: string): string {
+  const checked = validateEvent(input), { fm, body, newline } = eventDocument(content, yaml);
+  setEventProperties(fm, input, checked, project);
   const header = yaml.stringify(fm).trimEnd().replace(/\r?\n/g, newline);
   const updated = `---${newline}${header}${newline}---${newline}${body}`;
   return input.memo.trim() ? appendMemo(updated, input.memo, stamp) : updated;
@@ -104,13 +124,7 @@ export function renderEvent(template: string, input: EventInput, projectLink: st
   const tags = stringList(fm.tags);
   fm.tags = Array.from(new Set([...tags.filter((tag: string) => !['task', 'project', '#task', '#project'].includes(tag)), 'event']));
   fm['created at'] = createdDay;
-  fm.status = value.status;
-  fm.target_date = value.start.slice(0, 10);
-  fm.schedule_start = value.start; fm.schedule_end = value.end;
-  fm.reminder_minutes = value.reminderMinutes ?? null;
-  if (input.remindersEnabled === false) fm.reminders_enabled = false;
-  else if (input.remindersEnabled === true) delete fm.reminders_enabled;
-  fm.project = projectLink || null;
+  setEventProperties(fm, input, value, projectLink || null);
   const body = expanded.slice(match[0].length);
   let content = `---\n${yaml.stringify(fm).trimEnd()}\n---\n${body}`;
   if (input.memo.trim()) content = appendMemo(content, input.memo, createdDay);

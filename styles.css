@@ -1196,6 +1196,10 @@
 .daylight-side { display: grid; align-content: start; gap: 20px; min-width: 0; }
 .daylight-schedule { display: flex; flex-direction: column; min-height: 0; }
 .daylight-schedule > .daylight-section-head { flex: 0 0 auto; }
+.daylight-all-day { display: grid; grid-template-columns: 49px minmax(0, 1fr); align-items: center; gap: 14px; padding: 8px 17px 8px 0; border-bottom: 1px solid var(--daylight-border); }
+.daylight-all-day > span { text-align: right; color: var(--daylight-muted); font-size: 10px; overflow-wrap: anywhere; }
+.daylight-all-day-events { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
+.daylight-all-day-events .daylight-slot { position: relative; display: block; min-width: 0; padding-block: 6px; color: var(--daylight-text); }
 .daylight-panel { min-width: 0; background: var(--daylight-surface); border: 1px solid var(--daylight-border); border-radius: 10px; overflow: hidden; }
 .daylight-section-head { display: flex; align-items: center; gap: 9px; padding: 15px 17px; }
 .daylight-section-head h2 { font-size: 12px; font-weight: 600; letter-spacing: .04em; }
@@ -1304,16 +1308,17 @@
 .daylight-form-field textarea { height: auto; min-height: 76px; resize: vertical; }
 .daylight-title-field input { font-size: 16px; height: 41px; }
 .daylight-form-times { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 14px; }
+.daylight-event-fields > .daylight-switch-row { margin: -10px 0 12px; }
 .daylight-form-field select option { background: var(--daylight-surface); color: var(--daylight-text); }
 .daylight-reminder-fields { min-width: 0; padding: 0; margin: 0 0 17px; border: 0; }
-.daylight-reminder-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; color: var(--daylight-text); font-size: 12px; font-weight: 600; cursor: pointer; }
-.daylight-reminder-switch { position: relative; display: grid; place-items: center end; flex: 0 0 44px; height: 36px; }
-.daylight-reminder-switch input[type="checkbox"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
-.daylight-reminder-track { display: flex; align-items: center; width: 34px; height: 20px; padding: 2px; border-radius: 12px; background: var(--daylight-switch-track); pointer-events: none; }
-.daylight-reminder-track::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--daylight-text); }
-.daylight-reminder-switch input:checked + .daylight-reminder-track { background: var(--daylight-switch-active); }
-.daylight-reminder-switch input:checked + .daylight-reminder-track::before { transform: translateX(14px); background: var(--daylight-switch-knob-active); }
-.daylight-reminder-switch input:focus-visible + .daylight-reminder-track { outline: 2px solid var(--daylight-focus-ring); outline-offset: 3px; }
+.daylight-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; color: var(--daylight-text); font-size: 12px; font-weight: 600; cursor: pointer; }
+.daylight-switch { position: relative; display: grid; place-items: center end; flex: 0 0 44px; height: 36px; }
+.daylight-switch input[type="checkbox"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.daylight-switch-track { display: flex; align-items: center; width: 34px; height: 20px; padding: 2px; border-radius: 12px; background: var(--daylight-switch-track); pointer-events: none; }
+.daylight-switch-track::before { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--daylight-text); }
+.daylight-switch input:checked + .daylight-switch-track { background: var(--daylight-switch-active); }
+.daylight-switch input:checked + .daylight-switch-track::before { transform: translateX(14px); background: var(--daylight-switch-knob-active); }
+.daylight-switch input:focus-visible + .daylight-switch-track { outline: 2px solid var(--daylight-focus-ring); outline-offset: 3px; }
 .daylight-reminder-list { margin-top: 4px; padding: 0 8px; border: 1px solid var(--daylight-border); border-radius: 8px; }
 .daylight-reminder-row { display: grid; grid-template-columns: minmax(0, 13rem) auto 36px; justify-content: start; align-items: center; gap: 8px; min-height: 46px; padding: 4px 0 4px 4px; }
 .daylight-reminder-row + .daylight-reminder-row, .daylight-reminder-row + .daylight-reminder-add { border-top: 1px solid var(--daylight-border); }
@@ -1328,7 +1333,7 @@
 .daylight-app :is(.daylight-reminder-add, .daylight-reminder-remove) span { display: inline-flex; }
 .daylight-app :is(.daylight-reminder-add, .daylight-reminder-remove) svg { width: 16px; height: 16px; }
 @media (pointer: coarse) {
-  .daylight-reminder-switch, .daylight-app button.daylight-reminder-remove { height: 44px; }
+  .daylight-switch, .daylight-app button.daylight-reminder-remove { height: 44px; }
   .daylight-reminder-row { grid-template-columns: minmax(0, 13rem) auto 44px; }
   .daylight-app button.daylight-reminder-add { min-height: 44px; }
 }

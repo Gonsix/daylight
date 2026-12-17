@@ -18,6 +18,7 @@ export interface Item {
   taskStart?: number | null; taskEnd?: number | null;
   taskSessions?: WorkSession[];
   reminderMinutes?: number[];
+  allDay?: boolean;
   remindersEnabled?: boolean;
 }
 export const isStatus = (value: string): value is Status => Object.hasOwn(STATUS, value);
@@ -150,7 +151,7 @@ export function timelineCandidates(items: Item[], day: string): Item[] {
 export function timeline(items: Item[], day: string, now = Date.now()): Slot[] {
   const start = dayStart(day), end = dayStart(moveDay(day, 1));
   const slots: Slot[] = items.flatMap(item => {
-    if (item.kind === 'project') return [];
+    if (item.kind === 'project' || item.allDay) return [];
     const ranges: {source:'schedule'|'actual';from:number;to:number;running:boolean}[] = [];
     if (hasSchedule(item)) ranges.push({source:'schedule',from:item.start!,to:item.end!,running:false});
     if (item.kind === 'task') {

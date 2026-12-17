@@ -8,6 +8,17 @@ const item = (patch: Partial<Item> = {}): Item => ({ path: 'notes/test.md', titl
   targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: null, projectLabel: '', archived: false, ...patch });
 const timed = (start: string, end: string, patch: Partial<Item> = {}) => item({ start: dateTime(start), end: dateTime(end), ...patch });
 
+test('all-day events count only on covered days and never take a timed lane', () => {
+  const allDay = timed('2026-11-06T00:00', '2026-11-08T00:00', {kind:'event', allDay:true});
+  const regular = timed('2026-11-06T00:00', '2026-11-07T00:00', {kind:'event', path:'regular.md'});
+  assert.deepEqual(timelineCandidates([allDay], '2026-11-05'), []);
+  assert.deepEqual(timelineCandidates([allDay], '2026-11-07'), [allDay]);
+  assert.deepEqual(timelineCandidates([allDay], '2026-11-08'), []);
+  const slots = timeline([allDay, regular], '2026-11-06');
+  assert.equal(slots.length, 1);
+  assert.equal(slots[0].item, regular);
+  assert.equal(slots[0].columns, 1);
+});
 test('local days, month/year boundaries, leap dates and DST transitions', () => {
   assert.equal(dayKey(new Date(2026, 10, 6, 0, 0, 0).getTime()), '2026-11-06');
   assert.equal(dayKey(new Date(2026, 10, 5, 23, 59, 59).getTime()), '2026-11-05');

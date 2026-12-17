@@ -39,6 +39,8 @@ See meetings and scheduled work together, with a current-time line to find your 
 
 Drag an empty area to select a time range, adjust its handles, and add an event. Selection uses 30-minute steps; the event form lets you set times to the minute. Click an existing event to edit it.
 
+Turn on **All-day** below Start and End to choose dates without times. Use the same date for a single day or select a range that includes the end date. All-day events share the row above the timeline equally.
+
 ### Keep tasks moving
 
 ![Create a task, start it with play, drag another card into progress, pause and resume, then finish with two sessions totaling 45 minutes.](docs/videos/tasks.en.gif)

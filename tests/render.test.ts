@@ -43,6 +43,14 @@ test('Preact renders timeline, inline state menus, project and carried-over kanb
   assert.ok(html.includes('中止した予定'));assert.ok(html.includes('保留した予定'));
   assert.ok(html.includes('本日完了したタスク'));assert.ok(html.includes('aria-label="タスクのカンバン"'));
   assert.ok(!html.includes('daylight-task-list'));assert.ok(!html.includes('daylight-carryover'));
+  const events = ['休暇', '記念日'].map(title => ({...base, title, path:title + '.md', kind:'event', allDay:true,
+    start:dateTime('2026-11-06T00:00'), end:dateTime('2026-11-07T00:00')}));
+  const onlyAllDay = renderToStaticMarkup(React.createElement(module.exports.Daylight, {
+    store:{...store, items:()=>events}, initialDate:'2026-11-06',
+  }));
+  const [header, grid] = onlyAllDay.split('daylight-timeline-scroll');
+  assert.match(header, /daylight-count">2<.*daylight-all-day.*終日.*休暇.*記念日/);
+  assert.doesNotMatch(grid, /daylight-slot-event|予定なし/);
 });
 
 
@@ -243,6 +251,13 @@ test('English dashboard and composers translate fixed labels and Japanese can be
     assert.ok(renderToStaticMarkup<any>(nodes[5]).includes('Add session'));
     assert.ok(renderToStaticMarkup<any>(nodes[5]).includes('Title'));
     const reminderForm = renderToStaticMarkup<any>(nodes[3]);
+    assert.match(reminderForm, /Start.*datetime-local.*End.*datetime-local.*All-day.*role="switch".*Project/);
+    const allDayForm = renderToStaticMarkup<any>(React.createElement(get('EventForm'), {
+      ...eventProps, seed: { ...eventProps.seed, allDay:true, start:'2026-11-13', end:'2026-11-13' },
+    }));
+    assert.match(allDayForm, /Start.*type="date".*End.*type="date".*All-day.*role="switch" checked/);
+    assert.doesNotMatch(allDayForm, /role="alert"/);
+    assert.match(allDayForm, /value="2026-11-12T23:50"/);
     assert.match(reminderForm, /role="switch" checked/);
     assert.match(reminderForm.match(/<input[^>]*daylight-reminder-offset[^>]*>/)?.[0] ?? '', /value="2026-11-13T08:50"/);
     assert.match(reminderForm, /10 min before/);

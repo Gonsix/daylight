@@ -1,4 +1,5 @@
 import * as i18n from '../src/i18n';
+import type { Item } from '../src/model';
 i18n.setLanguage('ja');
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -164,6 +165,25 @@ test('new events use the template, canonical project links and minute precision'
   const data=fm.get(file.path);assert.equal(data.project,'[[Daylight/Projects/P]]');assert.equal(data.target_date,'2026-11-06');
   assert.equal(data.schedule_start,'2026-11-06T09:03:00');assert.equal(data.schedule_end,'2026-11-06T10:17:00');
   assert.deepEqual(Array.from(data.tags),['event']);assert.ok(!bodies.get(file.path)!.includes('## URL'));assert.ok(bodies.get(file.path)!.includes('準備する'));
+});
+test('all-day events persist local midnight boundaries and can switch back to timed events', async () => {
+  const {store, fm} = await fixture();
+  const file = await store.createEvent({...eventInput, allDay:true, start:'2026-12-31', end:'2026-12-31'});
+  const data = fm.get(file.path);
+  assert.equal(data.all_day, true);
+  assert.equal(data.schedule_start, '2026-12-31T00:00:00');
+  assert.equal(data.schedule_end, '2027-01-01T00:00:00');
+  assert.equal(store.items().find((i: Item) => i.path === file.path)?.allDay, true);
+  const snapshot = await store.loadEvent(file.path);
+  assert.equal(snapshot.input.allDay, true);
+  assert.equal(snapshot.input.end, '2026-12-31');
+  await store.updateEvent(snapshot, {...snapshot.input, allDay:false, start:'2026-12-31T09:15', end:'2026-12-31T10:30'});
+  assert.equal(fm.get(file.path).all_day, undefined);
+  const timed = await store.loadEvent(file.path);
+  assert.equal(timed.input.start, '2026-12-31T09:15');
+  await store.updateEvent(timed, {...timed.input, allDay:true, start:'2026-12-31', end:'2027-01-02'});
+  assert.equal(fm.get(file.path).schedule_end, '2027-01-03T00:00:00');
+  assert.equal((await store.loadEvent(file.path)).input.end, '2027-01-02');
 });
 test('simultaneous same-name creates get separate files and never overwrite an existing event', async () => {
   const {store,bodies}=await fixture();

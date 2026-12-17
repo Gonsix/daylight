@@ -3,7 +3,7 @@ import { t } from './i18n';
 import { App, Plugin, TAbstractFile, TFile, TFolder, parseYaml, stringifyYaml } from 'obsidian';
 import { DaylightStorage } from './storage';
 import { orderedTasks, orderBetween } from './order';
-import { DEFAULT_REMINDER_MINUTES, EventInput, EventSnapshot, KEEP_PROJECT, eventDocument, readReminderMinutes, renderEvent, updateEventDocument, validateEvent } from './event';
+import { DEFAULT_REMINDER_MINUTES, EventInput, EventSnapshot, KEEP_PROJECT, allDayDates, eventDocument, readReminderMinutes, renderEvent, updateEventDocument, validateEvent } from './event';
 import { appendMemo, dateTime, dateValue, dayKey, isStatus, Item, itemSessions, Kind, notesText, parseWorkSessions, timeLabel, titleFor, WorkSession } from './model';
 import { mergeTaskProperties, PropertyChanges, TaskSnapshot, taskDocument } from './task';
 import { isFrontmatterRunning, isTaskRunning, pauseWork, recordWorkStatus } from './execution';
@@ -166,6 +166,7 @@ export class DaylightStore {
         parentTaskPath: parentFile?.path ?? null, parentTaskLabel: parentLink?.[2] || (parentFile ? titleFor(parentFile.basename,'task') : parentLink?.[1]) || parent,
         archived: fm.archived === true,
         ...(kind === 'event' ? {
+          allDay: fm.all_day === true,
           reminderMinutes: readReminderMinutes(fm.reminder_minutes),
           remindersEnabled: fm.reminders_enabled !== false,
         } : {}),
@@ -503,8 +504,9 @@ export class DaylightStore {
       const seconds = Math.floor((time % 60000) / 1000);
       return `${dayKey(time)}T${timeLabel(time)}${seconds ? ':' + String(seconds).padStart(2,'0') : ''}`;
     };
+    const start = format(fm.schedule_start), end = format(fm.schedule_end), allDay = fm.all_day === true;
     return { path, content, notes: notesText(content), projectLabel: link?.[2] || resolved?.basename || rawProject,
-      input: { title: titleFor(file.basename,'event'), start: format(fm.schedule_start), end: format(fm.schedule_end),
+      input: { title: titleFor(file.basename,'event'), allDay, ...(allDay ? allDayDates(start, end) : { start, end }),
         status: typeof fm.status === 'string' ? fm.status : '',
         projectPath: linkedProject?.path || (rawProject ? KEEP_PROJECT : ''), memo: '',
         reminderMinutes: readReminderMinutes(fm.reminder_minutes), remindersEnabled: fm.reminders_enabled !== false } };

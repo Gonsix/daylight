@@ -4,8 +4,8 @@ import { createRoot } from 'preact/compat/client';
 type Root = ReturnType<typeof createRoot>;
 import { Modal, Notice, setIcon } from 'obsidian';
 import { DaylightStore } from './store';
-import { EventInput, EventSnapshot, KEEP_PROJECT, MINUTE_MS, isReminderMinute, validateEvent } from './event';
-import { dateTime, dayKey, isActive, isStatus, STATUS, timeLabel } from './model';
+import { EventInput, EventSnapshot, KEEP_PROJECT, MINUTE_MS, allDayDates, eventDateTimes, isReminderMinute, validateEvent } from './event';
+import { dateTime, dayKey, isActive, isStatus, moveDay, STATUS, timeLabel } from './model';
 import { submitOnCommandEnter } from './shortcuts';
 import { bindThemeAttribute, getTheme, useTheme } from './theme';
 
@@ -31,6 +31,16 @@ function reminderLead(minutes: number): string {
   ].filter(Boolean).join(' '));
 }
 
+function EventSwitch({ label, checked, onChange }: { label: string; checked: boolean; onChange: (value: boolean) => void }) {
+  return <label className="daylight-switch-row">
+    <span>{label}</span>
+    <span className="daylight-switch">
+      <input type="checkbox" role="switch" checked={checked} onChange={e => onChange(e.currentTarget.checked)} />
+      <span className="daylight-switch-track" aria-hidden="true" />
+    </span>
+  </label>;
+}
+
 export function EventForm({ store, seed, close, snapshot }: { store: DaylightStore; seed: EventInput; close: () => void; snapshot?: EventSnapshot }) {
   useLanguage();
   const activeTheme = useTheme();
@@ -44,7 +54,31 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
   const [confirmDelete, setConfirmDelete] = useState(false);
   const saving = useRef(false);
   const projects = store.items().filter(i => i.kind === 'project' && ((!i.archived && isActive(i)) || i.path === seed.projectPath));
-  const set = (key: Exclude<keyof EventInput, 'reminderMinutes' | 'remindersEnabled'>, value: string) => { setInput(prev => ({ ...prev, [key]: value })); setError(''); };
+  const set = (key: Exclude<keyof EventInput, 'reminderMinutes' | 'remindersEnabled' | 'allDay'>, value: string) => {
+    setInput(prev => {
+      if (prev.allDay && key === 'start' && value && (prev.start === prev.end || value > prev.end)) {
+        return { ...prev, start: value, end: value };
+      }
+      return { ...prev, [key]: value };
+    });
+    setError('');
+  };
+  const times = useRef({ start: 'T09:00', end: 'T10:00', endsAtMidnight: false });
+  const toggleAllDay = (allDay: boolean) => {
+    if (allDay) {
+      const dates = allDayDates(input.start, input.end);
+      times.current = {
+        start: input.start.slice(10) || 'T09:00', end: input.end.slice(10) || 'T10:00',
+        endsAtMidnight: dates.end !== input.end.slice(0, 10),
+      };
+      setInput({ ...input, allDay, ...dates });
+    } else {
+      const { start, end, endsAtMidnight } = times.current;
+      setInput({ ...input, allDay, start: input.start && input.start + start,
+        end: input.end && (endsAtMidnight ? moveDay(input.end, 1) : input.end) + end });
+    }
+    setError('');
+  };
   const changeReminders = (values: (number | null)[] | undefined) => { setReminders(values); setError(''); };
   useLayoutEffect(() => {
     const target = pendingReminderFocus.current;
@@ -53,7 +87,8 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
     if (target === 'switch') reminderSection.current?.querySelector<HTMLInputElement>('[role="switch"]')?.focus();
     else reminderSection.current?.querySelectorAll<HTMLInputElement>('.daylight-reminder-offset')[target]?.focus();
   }, [reminderRows.length, remindersEnabled]);
-  const start = dateTime(input.start), end = dateTime(input.end);
+  const range = eventDateTimes(input);
+  const start = dateTime(range.start), end = dateTime(range.end);
   const rangeError = start !== null && end !== null && end <= start ? t("終了日時は開始日時より後にしてください。") : '';
   return <form className="daylight-app daylight-composer" data-daylight-theme={theme} onKeyDownCapture={e=>submitOnCommandEnter(e,saving.current||confirmDelete)} onSubmit={e => { void (async () => {
     e.preventDefault(); if (saving.current||confirmDelete) return;
@@ -70,9 +105,10 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
     <fieldset disabled={busy} className="daylight-event-fields">
     <label className="daylight-form-field daylight-title-field"><span>{t("タイトル")}</span><input autoFocus required maxLength={120} value={input.title} onChange={e => set('title',e.currentTarget.value)} placeholder={t("予定のタイトル")} /></label>
     <div className="daylight-form-times">
-      <label className="daylight-form-field"><span>{t("開始")}</span><input type="datetime-local" required step={60} value={input.start} onChange={e => set('start',e.currentTarget.value)} /></label>
-      <label className="daylight-form-field"><span>{t("終了")}</span><input type="datetime-local" required step={60} value={input.end} onChange={e => set('end',e.currentTarget.value)} /></label>
+      <label className="daylight-form-field"><span>{t("開始")}</span><input type={input.allDay ? 'date' : 'datetime-local'} required step={input.allDay ? 1 : 60} value={input.start} onChange={e => set('start',e.currentTarget.value)} /></label>
+      <label className="daylight-form-field"><span>{t("終了")}</span><input type={input.allDay ? 'date' : 'datetime-local'} required step={input.allDay ? 1 : 60} min={input.allDay ? input.start : undefined} value={input.end} onChange={e => set('end',e.currentTarget.value)} /></label>
     </div>
+    <EventSwitch label={t("終日")} checked={!!input.allDay} onChange={toggleAllDay} />
     {rangeError && <p className="daylight-error" role="alert">{rangeError}</p>}
     <div className="daylight-form-times">
       <label className="daylight-form-field"><span>{t("プロジェクト")}</span><select value={input.projectPath} onChange={e => set('projectPath',e.currentTarget.value)}><option value="">{t("未設定")}</option>
@@ -84,22 +120,16 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
         {Object.entries(STATUS).map(([value,state]) => <option key={value} value={value}>{state.label}</option>)}</select></label>
     </div>
     <fieldset className="daylight-reminder-fields" ref={reminderSection}>
-      <label className="daylight-reminder-header">
-        <span>{t("リマインダー")}</span>
-        <span className="daylight-reminder-switch">
-          <input type="checkbox" role="switch" checked={remindersEnabled} onChange={e => {
-            setRemindersEnabled(e.currentTarget.checked);
-            setError('');
-          }} />
-          <span className="daylight-reminder-track" aria-hidden="true" />
-        </span>
-      </label>
+      <EventSwitch label={t("リマインダー")} checked={remindersEnabled} onChange={enabled => {
+        setRemindersEnabled(enabled);
+        setError('');
+      }} />
       {remindersEnabled && <div className="daylight-reminder-list">
         {reminderRows.map((minutes, index) => {
           const time = start !== null && minutes !== null ? start - minutes * MINUTE_MS : NaN;
           const day = dayKey(time);
           return <div className="daylight-reminder-row" key={index}>
-          <input className="daylight-reminder-offset" type="datetime-local" max={input.start || undefined} step={60} required disabled={start === null}
+          <input className="daylight-reminder-offset" type="datetime-local" max={range.start || undefined} step={60} required disabled={start === null}
             value={day ? `${day}T${timeLabel(time)}` : ''} aria-label={t("リマインダー{0}の通知日時", index + 1)}
             onInput={e => {
               const selected = dateTime(e.currentTarget.value);

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.5
+
+- Turn on **All-day** below Start and End to schedule an event for one day or a range of dates, including the end date.
+- Keep all-day events visible in an equal-width row above the timeline as you scroll. The new controls and labels are available in all nine languages.
+- Press `Command+Enter` anywhere in the Daylight view to save task properties and notes in the open details sidebar.
+
 ## 0.5.4
 
 - Keep pressing `Escape` inside Daylight from navigating to another Obsidian tab or pane when no modal is open, while preserving modal, context menu, popover, and IME Escape handling.
