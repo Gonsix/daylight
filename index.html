@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daylight — Daily timeline, tasks and projects for Obsidian</title>
+  <meta name="description" content="Daylight is a free, open-source Obsidian plugin that brings a daily timeline, Kanban tasks, projects and work-session tracking into one view. Your notes stay as Markdown in your vault. Optional Google Calendar and Google Tasks sync.">
+  <link rel="canonical" href="https://gonsix.github.io/daylight/">
+  <link rel="alternate" hreflang="en" href="https://gonsix.github.io/daylight/">
+  <link rel="alternate" hreflang="ja" href="https://gonsix.github.io/daylight/ja/">
+  <link rel="alternate" hreflang="x-default" href="https://gonsix.github.io/daylight/">
+  <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10141b" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Daylight — Daily timeline, tasks and projects for Obsidian">
+  <meta property="og:description" content="Plan, do and review your day inside Obsidian. Everything stays as Markdown notes in your vault.">
+  <meta property="og:url" content="https://gonsix.github.io/daylight/">
+  <meta property="og:image" content="https://gonsix.github.io/daylight/assets/media/overview.en.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="assets/site.css">
+  <script src="assets/site.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="./" aria-label="Daylight home"><img src="assets/logo.svg" alt="" width="30" height="30">Daylight</a>
+      <nav class="nav" aria-label="Main">
+        <a href="#features">Features</a>
+        <a href="#google">Google Calendar</a>
+        <a href="#install">Install</a>
+        <a href="privacy/">Privacy</a>
+        <a href="https://github.com/Gonsix/daylight">GitHub</a>
+        <a class="lang" href="ja/" hreflang="ja" lang="ja">日本語</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap">
+        <span class="eyebrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="16" height="16"><path d="M5 17a7 7 0 0 1 14 0M2 17h20M8 21h8M12 6V4M5.6 9.6 4.2 8.2M18.4 9.6l1.4-1.4"/></svg>A plugin for Obsidian</span>
+        <h1 id="hero-title">Plan, do and review your day — inside Obsidian.</h1>
+        <p class="lead">Daylight brings a daily timeline, Kanban tasks, projects and work-session tracking into one view. Everything is saved as ordinary Markdown notes in your vault.</p>
+        <div class="actions">
+          <a class="button primary" href="https://github.com/Gonsix/daylight/releases/latest">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Download the latest release</a>
+          <a class="button secondary" href="#features">See how it works</a>
+        </div>
+        <ul class="facts" aria-label="At a glance">
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/></svg>Free and open source (MIT)</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></svg>Desktop and mobile</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>No account, no tracking</li>
+          <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>9 interface languages</li>
+        </ul>
+        <figure class="shot">
+          <div class="frame">
+            <picture>
+              <source srcset="assets/media/overview.en.webp" type="image/webp">
+              <img src="assets/media/overview.en.png" width="1280" height="790" alt="The Daylight dashboard: a daily timeline on the left, a Kanban board with Todo, On going and Done columns on the right, and project cards below.">
+            </picture>
+          </div>
+          <figcaption>Daylight with fictional sample data. Obsidian themes and screen sizes may change its appearance.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">Features</span>
+          <h2 id="features-title">One place for your day</h2>
+          <p>See your time, organize your tasks and stay connected to your projects — without leaving your notes.</p>
+        </div>
+
+        <article class="feature">
+          <div class="copy">
+            <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div>
+            <h3>Plan on the timeline</h3>
+            <p>See meetings and scheduled work together, with a current-time line to find your place in the day.</p>
+            <ul>
+              <li>Drag across the timeline to select a time range and add an event.</li>
+              <li>Overlapping events share the timeline; all-day events sit above it.</li>
+              <li>Work that crosses midnight appears on every day it belongs to.</li>
+            </ul>
+          </div>
+          <figure class="media">
+            <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="assets/media/events-poster.webp" aria-describedby="events-desc"><source src="assets/media/events.mp4" type="video/mp4"></video></div>
+            <figcaption id="events-desc">Creating an event: select a range, enter a title, set the time and project, then see it on the timeline.</figcaption>
+          </figure>
+        </article>
+
+        <article class="feature flip">
+          <div class="copy">
+            <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="14" rx="1.5"/><rect x="10" y="4" width="5" height="9" rx="1.5"/><rect x="17" y="4" width="4" height="16" rx="1.5"/></svg></div>
+            <h3>Keep tasks moving — and record the work you actually do</h3>
+            <p>A Kanban board with Todo, On going and Done, plus On hold and Cancelled when you need them.</p>
+            <ul>
+              <li>Drag cards to change status, reorder them, or nest subtasks.</li>
+              <li>Start, pause, resume and finish work. Breaks don't count toward work time.</li>
+              <li>Actual work appears on the timeline beside the original plan.</li>
+            </ul>
+          </div>
+          <figure class="media">
+            <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="assets/media/tasks-poster.webp" aria-describedby="tasks-desc"><source src="assets/media/tasks.mp4" type="video/mp4"></video></div>
+            <figcaption id="tasks-desc">Starting a task, moving another into progress, pausing and finishing with two sessions totalling 45 minutes. The clock is simulated.</figcaption>
+          </figure>
+        </article>
+
+        <article class="feature">
+          <div class="copy">
+            <div class="icon-badge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/></svg></div>
+            <h3>Bring projects and notes together</h3>
+            <p>Create projects, set goals and connect tasks and events to them. Select a project to focus the dashboard on its work.</p>
+            <ul>
+              <li>Parent tasks show their subtasks and completion counts.</li>
+              <li>Edit dates, deadlines, links and custom properties in place.</li>
+              <li>Open the underlying Markdown note at any time.</li>
+            </ul>
+          </div>
+          <figure class="media">
+            <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="assets/media/projects-poster.webp" aria-describedby="projects-desc"><source src="assets/media/projects.mp4" type="video/mp4"></video></div>
+            <figcaption id="projects-desc">Nine tasks from three projects. Selecting each project filters the board; clearing the filter restores all nine.</figcaption>
+          </figure>
+        </article>
+
+        <div class="grid">
+          <div class="card">
+            <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>Your notes, your vault</h3>
+            <p>Tasks, events and projects are Markdown files you can open and edit normally.</p>
+          </div>
+          <div class="card">
+            <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 10l-2 2 2 2M15 10l2 2-2 2"/></svg>Inside any note</h3>
+            <p>Add a <code>daylight</code> code block to show a day's dashboard in a note.</p>
+          </div>
+          <div class="card">
+            <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light and dark</h3>
+            <p>Light and dark modes, several color themes, and a stacked task board on phones.</p>
+          </div>
+          <div class="card">
+            <h3><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>Nine languages</h3>
+            <p>English, Japanese, Chinese (Simplified and Traditional), Spanish, German, French, Korean and Brazilian Portuguese.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section google" id="google" aria-labelledby="google-title">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">Optional</span>
+          <h2 id="google-title">Sync with Google Calendar and Google Tasks</h2>
+          <p class="status-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Coming in the next release of Daylight</p>
+          <p>Connect your Google account to see your Google Calendar events on the Daylight timeline and send the events and tasks you choose to Google. Daylight works fully without it.</p>
+        </div>
+
+        <div class="two">
+          <div>
+            <h3>How it works</h3>
+            <ol class="steps">
+              <li><div><strong>Connect from Obsidian</strong><span>Open Settings → Daylight → Google Calendar &amp; Tasks and choose Connect to Google.</span></div></li>
+              <li><div><strong>Sign in with Google in your browser</strong><span>Review the permissions on Google's consent screen and allow access. You can return to Obsidian afterwards.</span></div></li>
+              <li><div><strong>Choose one calendar you own</strong><span>Preview how many events from the past 30 days and next 180 days will be imported, then start syncing.</span></div></li>
+              <li><div><strong>Plan in Daylight</strong><span>Events become notes in your vault. Changes to titles and times sync both ways, and tasks completed in Google are marked done in Daylight.</span></div></li>
+            </ol>
+          </div>
+          <div>
+            <h3>How your data is handled</h3>
+            <ul class="checklist">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/></svg><span><strong>Directly between your device and Google.</strong> Daylight has no server. Your Google data never passes through the developer.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span><strong>Only what you choose.</strong> Daylight reads and writes the one calendar you select and your default task list, and nothing else.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><strong>Stored on your device.</strong> Sign-in tokens are kept in Obsidian's secret storage. Note bodies and work sessions are never sent to Google.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg><span><strong>Disconnect at any time.</strong> Disconnecting deletes the token from your device and asks Google to revoke access.</span></li>
+            </ul>
+            <p class="note">Read the full <a href="privacy/">privacy policy</a> for details.</p>
+          </div>
+        </div>
+
+        <h3 class="subhead" id="permissions">Permissions Daylight requests</h3>
+        <div class="table-scroll">
+          <table class="scopes">
+            <caption>Google shows these on its consent screen. Daylight uses each one only for the purpose described here.</caption>
+            <thead><tr><th scope="col">Permission</th><th scope="col">Why Daylight needs it</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">View and edit events on calendars you own<br><code>calendar.<wbr>events.<wbr>owned</code></th><td>Import events from the calendar you select into your timeline, and create, update or (only when you ask) delete the events you sync from Daylight.</td></tr>
+              <tr><th scope="row">See the list of your calendars<br><code>calendar.<wbr>calendarlist.<wbr>readonly</code></th><td>Show the calendars you own so you can choose one, and confirm that syncing stays with the same account and calendar.</td></tr>
+              <tr><th scope="row">Create, edit and view your tasks<br><code>tasks</code></th><td>Create the tasks you choose to send in your default Google Tasks list, keep their titles, due dates and completion up to date, and mark them done in Daylight when you complete them in Google.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section install" id="install" aria-labelledby="install-title">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">Get started</span>
+          <h2 id="install-title">Install Daylight</h2>
+          <p>Daylight requires Obsidian 1.8.7 or later. A listing in Obsidian's community plugin directory is being prepared; until then, install it manually.</p>
+        </div>
+        <ol class="steps">
+          <li><div><strong>Download the plugin</strong><span>Get <code>main.js</code>, <code>manifest.json</code> and <code>styles.css</code> from the <a href="https://github.com/Gonsix/daylight/releases/latest">latest GitHub release</a>.</span></div></li>
+          <li><div><strong>Add it to your vault</strong><span>Create <code>.obsidian/plugins/daylight/</code> inside your vault and place the three files there.</span></div></li>
+          <li><div><strong>Enable Daylight</strong><span>Restart Obsidian, then turn on Daylight in Settings → Community plugins. Open it from the sunrise icon in the ribbon.</span></div></li>
+        </ol>
+        <p class="note">Keep a backup of your vault before getting started — Daylight edits the notes it manages. Questions or ideas? <a href="https://github.com/Gonsix/daylight/issues">Open an issue on GitHub</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <ul class="footer-links">
+        <li><a href="privacy/">Privacy policy</a></li>
+        <li><a href="https://github.com/Gonsix/daylight">Source code</a></li>
+        <li><a href="https://github.com/Gonsix/daylight/issues">Support</a></li>
+        <li><a href="https://github.com/Gonsix/daylight/blob/main/LICENSE">MIT License</a></li>
+        <li><a href="ja/" hreflang="ja" lang="ja">日本語</a></li>
+      </ul>
+      <p>© 2026 Gonsix. Daylight is an independent open-source project and is not affiliated with or endorsed by Obsidian or Google. Google Calendar and Google Tasks are trademarks of Google LLC.</p>
+    </div>
+  </footer>
+</body>
+</html>

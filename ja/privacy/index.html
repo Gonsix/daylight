@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>プライバシーポリシー — Daylight</title>
+  <meta name="description" content="ObsidianプラグインDaylightにおけるデータの取り扱い（Googleアカウントと接続した場合のGoogleカレンダー・Google ToDoリストのデータを含む）について説明します。">
+  <link rel="canonical" href="https://gonsix.github.io/daylight/ja/privacy/">
+  <link rel="alternate" hreflang="en" href="https://gonsix.github.io/daylight/privacy/">
+  <link rel="alternate" hreflang="ja" href="https://gonsix.github.io/daylight/ja/privacy/">
+  <link rel="alternate" hreflang="x-default" href="https://gonsix.github.io/daylight/privacy/">
+  <link rel="icon" href="../../assets/logo.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10141b" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../../assets/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">本文へスキップ</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../" aria-label="Daylight ホーム"><img src="../../assets/logo.svg" alt="" width="30" height="30">Daylight</a>
+      <nav class="nav" aria-label="メイン">
+        <a href="../#features">機能</a>
+        <a href="../#google">Googleカレンダー連携</a>
+        <a href="../#install">インストール</a>
+        <a href="./" aria-current="page">プライバシー</a>
+        <a href="https://github.com/Gonsix/daylight">GitHub</a>
+        <a class="lang" href="../../privacy/" hreflang="en" lang="en">English</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="prose">
+    <article class="narrow">
+      <h1>プライバシーポリシー</h1>
+      <p class="meta">施行日：2026年12月18日</p>
+
+      <p>Daylightは、Gonsix（以下「開発者」）が開発する、無料でオープンソースの<a href="https://obsidian.md/">Obsidian</a>用プラグインです。本ポリシーでは、Daylightが扱う情報（Googleアカウントと接続した場合のGoogleのデータを含む）と、本ウェブサイトの仕組みについて説明します。英語版と内容に相違がある場合は、<a href="../../privacy/" hreflang="en" lang="en">英語版</a>が優先します。</p>
+
+      <div class="summary">
+        <h2 class="visually-hidden" id="summary">概要</h2>
+        <ul>
+          <li><strong>Daylightはあなたの端末上で動作します。</strong>開発者はデータを受け取るサーバーを運営しておらず、Daylightには分析・広告・トラッキングの機能はありません。</li>
+          <li><strong>Googleのデータは、端末とGoogleの間だけでやり取りされます。</strong>GoogleカレンダーとGoogle ToDoリストに接続すると、DaylightはGoogleのAPIと直接通信します。開発者があなたのGoogleのデータを受け取ったり、保存したり、閲覧したりすることはありません。</li>
+          <li><strong>データの販売や共有は行いません。</strong>広告や、AI・機械学習モデルの学習にも使いません。</li>
+          <li><strong>いつでも解除できます。</strong>Daylightの設定またはGoogleアカウントから、いつでもGoogleとの接続を解除できます。</li>
+        </ul>
+      </div>
+
+      <nav class="toc" aria-labelledby="toc-title">
+        <h2 id="toc-title" class="visually-hidden">目次</h2>
+        <ol>
+          <li><a href="#local">端末上で扱う情報</a></li>
+          <li><a href="#google">Googleユーザーデータ</a></li>
+          <li><a href="#limited-use">限定的な使用（Limited Use）に関する開示</a></li>
+          <li><a href="#retention">保存期間・アクセスの取り消し・削除</a></li>
+          <li><a href="#security">セキュリティ</a></li>
+          <li><a href="#website">本ウェブサイトについて</a></li>
+          <li><a href="#children">お子さまの利用</a></li>
+          <li><a href="#changes">本ポリシーの変更</a></li>
+          <li><a href="#contact">お問い合わせ</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="local">1. 端末上で扱う情報</h2>
+      <p>Daylightは、ObsidianのVaultにあるタスク・予定・プロジェクトを扱います。これらはVault内の普通のMarkdownノートとして保存され、Daylightの設定はVault内のプラグインフォルダに保存されます。Googleとの同期状態など、端末ごとの一部の情報は、端末上のObsidianのローカルストレージに保存されます。</p>
+      <p>これらの情報が開発者に送られることはありません。DaylightはVaultの外にあるファイルにはアクセスしません。Obsidian Syncなどの同期・バックアップサービスを使っている場合、Vaultの扱いはそのサービスの規約に従います。</p>
+
+      <h2 id="google">2. Googleユーザーデータ</h2>
+      <p>Googleとの接続は任意です。DaylightがGoogleのデータにアクセスするのは、設定で「<strong>Connect to Google</strong>」を選び、Googleの同意画面で許可した後だけです。</p>
+
+      <h3 id="scopes">2.1 求める権限</h3>
+      <div class="table-scroll">
+        <table class="scopes">
+          <thead><tr><th scope="col">権限（スコープ）</th><th scope="col">Daylightでの用途</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>events.<wbr>owned</code></th><td>選んだ1つのカレンダーの予定を読み取り、Daylightから同期する予定をそのカレンダーで作成・更新・削除します。Googleの予定を削除するのは、削除を指示したときだけです。</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>calendarlist.<wbr>readonly</code></th><td>所有するカレンダーを一覧にして選べるようにし、接続のたびにアカウントとカレンダーが変わっていないことを確認します。</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>tasks</code></th><td>送ることを選んだタスクをデフォルトのタスクリストに作成・更新し、完了しているかどうかを読み取ります。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>これらの権限はより広い範囲を対象としていますが、Daylight自身が読み書きするのは、選んだ1つのカレンダーとデフォルトのGoogle ToDoリストだけです。</p>
+
+      <h3 id="accessed">2.2 アクセスするデータとその目的</h3>
+      <ul>
+        <li><strong>Googleアカウントのメールアドレス</strong>（メインのカレンダーのID）：接続中のアカウントを表示し、別のアカウントで接続された場合に同期を止めるために使います。</li>
+        <li><strong>カレンダーの一覧</strong>（カレンダーのID・名前・メインのカレンダーかどうか・アクセス権限）：所有するカレンダーを選べるようにするために使います。</li>
+        <li><strong>選んだカレンダーの予定</strong>（過去30日から今後180日までの予定とその変更）：タイトル、開始・終了日時、終日かどうか、タイムゾーン、説明欄、および繰り返しの予定か、ほかの参加者がいるか、ほかの人が主催しているか、特殊な種類の予定か。予定のノートを作成・更新し、Daylightから編集できる予定かどうかを判断するために使います。説明欄は、Daylightが追加した区間を更新するためだけに読み取り、Vaultには保存しません。</li>
+        <li><strong>Daylightが作成したタスク</strong>（タイトル・期日・メモ・完了状態・完了日時）：タスクとノートの内容を一致させるために使います。</li>
+      </ul>
+
+      <h3 id="sent">2.3 Googleに送るデータ</h3>
+      <p>同期することを選んだ予定とタスクについて、タイトルと日付・日時を送ります。また、予定の説明欄やタスクのメモに、設定で選んだプロパティ（プロジェクト・状態・日付など）を含む <code>[Daylight]</code> の区間を追加する場合があります。ノートの本文、作業記録、内部の識別子、その他の独自プロパティは送りません。カレンダーを閲覧できる人には、予定の説明欄が見える場合があります。</p>
+
+      <h3 id="storage">2.4 Googleのデータの保存先</h3>
+      <ul>
+        <li><strong>Vault内：</strong>取り込んだ・同期した予定やタスクごとのノート（タイトル、日付・日時、Daylightの識別子を含みます）。</li>
+        <li><strong>端末上のObsidianのローカルストレージ：</strong>接続中のアカウント、選んだカレンダー、同期の状態（変更の競合を検出するためのタイトルと日時を含みます）。</li>
+        <li><strong>端末上のObsidianのシークレットストレージ：</strong>接続を保つための更新トークン。アクセストークンはメモリ上でのみ扱います。</li>
+      </ul>
+      <p>開発者がこれらの保存先にアクセスすることはできません。</p>
+
+      <h3 id="sharing">2.5 第三者への提供</h3>
+      <p>開発者は、Googleユーザーデータを販売・貸与・共有・移転しません。DaylightがGoogleのデータをやり取りする相手は、Google自身のサービスだけです。Googleユーザーデータを広告に使うことはなく、開発者側の人がデータを閲覧することもありません。Daylightの公式リリースは、デスクトップ版のObsidianからのみGoogleに接続し、仲介する認証サービスは使いません。</p>
+
+      <h2 id="limited-use">3. 限定的な使用（Limited Use）に関する開示</h2>
+      <blockquote>
+        <p>DaylightによるGoogle APIから受け取った情報の使用および他のアプリへの移転は、限定的な使用の要件を含む<a href="https://developers.google.com/terms/api-services-user-data-policy">Google API サービスのユーザーデータに関するポリシー</a>に準拠します。</p>
+      </blockquote>
+      <p>Daylightは、Googleユーザーデータを、汎用的なAI・機械学習モデルの開発・改善・学習に使用しません。</p>
+
+      <h2 id="retention">4. 保存期間・アクセスの取り消し・削除</h2>
+      <ul>
+        <li><strong>Daylightで接続を解除する：</strong>設定 → Daylight → Google Calendar &amp; Tasks で「<strong>Disconnect</strong>」を選びます。同期を停止し、端末から更新トークンを削除して、Googleにアクセス権の取り消しを依頼します。</li>
+        <li><strong>Googleアカウントで取り消す：</strong><a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> から、いつでもDaylightのアクセスを削除できます。</li>
+        <li><strong>端末のデータを削除する：</strong>予定のために作られたノートは、ほかのノートと同じく、削除するまでVaultに残ります。Daylightのプラグインとそのノートを削除すると、端末上のDaylightのデータも削除されます。Googleに同期済みの予定やタスクは、Google側で削除するまでGoogleアカウントに残ります。</li>
+      </ul>
+      <p>開発者はあなたのデータを受け取らないため、開発者の側で削除が必要な情報はありません。</p>
+
+      <h2 id="security">5. セキュリティ</h2>
+      <p>Daylightは、OSの標準ブラウザでOAuth 2.0による認証を行います。PKCEを使い、認証が終わると閉じる一時的な受け口を自分のパソコン上（<code>127.0.0.1</code>）に開きます。Googleとの通信はすべてHTTPSで暗号化されます。トークンはObsidianのシークレットストレージに保存されますが、同じVaultに入れたほかのプラグインもここにアクセスできるため、信頼できるプラグインだけを使ってください。Daylightのソースコードは<a href="https://github.com/Gonsix/daylight">GitHub</a>で公開しており、誰でも確認できます。</p>
+
+      <h2 id="website">6. 本ウェブサイトについて</h2>
+      <p>本ウェブサイトはGitHub Pagesで公開しています。Cookie、アクセス解析、第三者のスクリプトは使っておらず、外部のフォントも読み込みません。閲覧時にGitHubがIPアドレスなどの技術的な情報を処理する場合があります。詳しくは<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHubのプライバシーに関する声明</a>をご覧ください。</p>
+
+      <h2 id="children">7. お子さまの利用</h2>
+      <p>Daylightは、13歳未満（またはお住まいの国で定められた年齢未満）のお子さまを対象としておらず、お子さまの情報を意図して収集することはありません。</p>
+
+      <h2 id="changes">8. 本ポリシーの変更</h2>
+      <p>本ポリシーを変更する場合は、このページと施行日を更新します。新しい種類のデータを扱う場合や扱い方を変える場合など、重要な変更は、適用前にDaylightのリリースノートでもお知らせします。</p>
+
+      <h2 id="contact">9. お問い合わせ</h2>
+      <p>本ポリシーやDaylightのデータの扱いについてのご質問は、<a href="https://github.com/Gonsix/daylight/issues">GitHubのIssue</a>からお寄せください。Issueは公開されるため、個人情報やノートの内容は書き込まないでください。</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <ul class="footer-links">
+        <li><a href="../">ホーム</a></li>
+        <li><a href="https://github.com/Gonsix/daylight">ソースコード</a></li>
+        <li><a href="https://github.com/Gonsix/daylight/issues">サポート</a></li>
+        <li><a href="https://github.com/Gonsix/daylight/blob/main/LICENSE">MITライセンス</a></li>
+        <li><a href="../../privacy/" hreflang="en" lang="en">English</a></li>
+      </ul>
+      <p>© 2026 Gonsix. Daylightは独立したオープンソースプロジェクトであり、ObsidianおよびGoogleとは提携・承認の関係にありません。Google カレンダーおよび Google ToDo リストは Google LLC の商標です。</p>
+    </div>
+  </footer>
+</body>
+</html>

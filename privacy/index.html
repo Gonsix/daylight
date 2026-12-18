@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy — Daylight</title>
+  <meta name="description" content="How the Daylight Obsidian plugin handles your data, including Google Calendar and Google Tasks data when you connect your Google account.">
+  <link rel="canonical" href="https://gonsix.github.io/daylight/privacy/">
+  <link rel="alternate" hreflang="en" href="https://gonsix.github.io/daylight/privacy/">
+  <link rel="alternate" hreflang="ja" href="https://gonsix.github.io/daylight/ja/privacy/">
+  <link rel="alternate" hreflang="x-default" href="https://gonsix.github.io/daylight/privacy/">
+  <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#10141b" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="../" aria-label="Daylight home"><img src="../assets/logo.svg" alt="" width="30" height="30">Daylight</a>
+      <nav class="nav" aria-label="Main">
+        <a href="../#features">Features</a>
+        <a href="../#google">Google Calendar</a>
+        <a href="../#install">Install</a>
+        <a href="./" aria-current="page">Privacy</a>
+        <a href="https://github.com/Gonsix/daylight">GitHub</a>
+        <a class="lang" href="../ja/privacy/" hreflang="ja" lang="ja">日本語</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="prose">
+    <article class="narrow">
+      <h1>Privacy Policy</h1>
+      <p class="meta">Effective December 18, 2026</p>
+
+      <p>Daylight is a free, open-source plugin for <a href="https://obsidian.md/">Obsidian</a>, developed by Gonsix (“we”, “us”). This policy explains what information the Daylight plugin handles, including data from your Google account when you choose to connect it, and how this website works.</p>
+
+      <div class="summary">
+        <h2 class="visually-hidden" id="summary">Summary</h2>
+        <ul>
+          <li><strong>Daylight runs on your device.</strong> We do not operate any server that receives your data, and Daylight contains no analytics, advertising or tracking.</li>
+          <li><strong>Google data stays between your device and Google.</strong> When you connect Google Calendar and Google Tasks, Daylight communicates directly with Google’s APIs. We never receive, store or see your Google data.</li>
+          <li><strong>We do not sell or share your data</strong>, and we do not use it for advertising or to train AI or machine-learning models.</li>
+          <li><strong>You stay in control.</strong> You can disconnect Google at any time from Daylight’s settings or from your Google Account.</li>
+        </ul>
+      </div>
+
+      <nav class="toc" aria-labelledby="toc-title">
+        <h2 id="toc-title" class="visually-hidden">Contents</h2>
+        <ol>
+          <li><a href="#local">Information handled on your device</a></li>
+          <li><a href="#google">Google user data</a></li>
+          <li><a href="#limited-use">Limited Use disclosure</a></li>
+          <li><a href="#retention">Retention, revocation and deletion</a></li>
+          <li><a href="#security">Security</a></li>
+          <li><a href="#website">This website</a></li>
+          <li><a href="#children">Children</a></li>
+          <li><a href="#changes">Changes to this policy</a></li>
+          <li><a href="#contact">Contact</a></li>
+        </ol>
+      </nav>
+
+      <h2 id="local">1. Information handled on your device</h2>
+      <p>Daylight works with the tasks, events and projects in your Obsidian vault. They are stored as ordinary Markdown notes in your vault, and Daylight’s settings are stored in your vault’s plugin folder. Some device-specific state, such as Google sync status, is kept in Obsidian’s local storage on your device.</p>
+      <p>None of this information is sent to us. Daylight does not access files outside your vault. If you use Obsidian Sync or another sync or backup service, that service handles your vault under its own terms.</p>
+
+      <h2 id="google">2. Google user data</h2>
+      <p>Connecting to Google is optional. Daylight only accesses Google data after you choose <strong>Connect to Google</strong> in its settings and grant permission on Google’s consent screen.</p>
+
+      <h3 id="scopes">2.1 Permissions requested</h3>
+      <div class="table-scroll">
+        <table class="scopes">
+          <thead><tr><th scope="col">Permission (scope)</th><th scope="col">How Daylight uses it</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>events.<wbr>owned</code></th><td>Read events in the one calendar you select, and create, update or delete events there when you sync them from Daylight. Daylight deletes an event in Google only when you ask it to.</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>calendarlist.<wbr>readonly</code></th><td>List the calendars you own so you can choose one, and confirm on each connection that the account and calendar have not changed.</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>tasks</code></th><td>Create and update the tasks you choose to send in your default task list, and read whether they have been completed.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Although these permissions cover more, Daylight itself only reads and writes the single calendar you select and your default Google Tasks list.</p>
+
+      <h3 id="accessed">2.2 Data Daylight accesses and why</h3>
+      <ul>
+        <li><strong>Your Google account email address</strong> (the ID of your primary calendar) — to show which account is connected and to stop syncing if a different account is used.</li>
+        <li><strong>Your calendar list</strong> (calendar IDs, names, whether a calendar is your primary one and your access level) — to let you choose a calendar you own.</li>
+        <li><strong>Events in the selected calendar</strong> from the past 30 days to the next 180 days, and changes to them: title, start and end times, all-day setting, time zone and description, and whether an event repeats, has other attendees, is organized by someone else or is a special event type. Daylight uses this to create and update notes for your events and to decide whether an event can be edited from Daylight. The event description is read only to update Daylight’s own section and is not saved in your vault.</li>
+        <li><strong>Tasks created by Daylight</strong>: title, due date, notes, completion status and completion time — to keep the task and its note in sync.</li>
+      </ul>
+
+      <h3 id="sent">2.3 Data Daylight sends to Google</h3>
+      <p>For the events and tasks you choose to sync, Daylight sends their titles and dates or times. It can also add a section marked <code>[Daylight]</code> to the event description or task notes that contains the properties you select in settings, such as project, status and dates. Daylight does not send the body of your notes, your work-session history, internal identifiers or other custom properties. People who can view your calendar may be able to see event descriptions.</p>
+
+      <h3 id="storage">2.4 Where Google data is stored</h3>
+      <ul>
+        <li><strong>In your vault:</strong> a note for each imported or synced event or task, containing its title, dates or times and a Daylight identifier.</li>
+        <li><strong>In Obsidian’s local storage on your device:</strong> the connected account, the selected calendar and sync state, including titles and times needed to detect conflicting changes.</li>
+        <li><strong>In Obsidian’s secret storage on your device:</strong> the refresh token that keeps you connected. Access tokens are kept only in memory.</li>
+      </ul>
+      <p>We do not have access to any of these locations.</p>
+
+      <h3 id="sharing">2.5 Sharing</h3>
+      <p>We do not sell, rent, share or transfer Google user data to anyone. Daylight exchanges Google data only with Google’s own services. We do not use Google user data for advertising, and no person reads it on our behalf. The official releases of Daylight connect to Google only from Obsidian on desktop, without any intermediate sign-in service.</p>
+
+      <h2 id="limited-use">3. Limited Use disclosure</h2>
+      <blockquote>
+        <p>Daylight’s use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+      </blockquote>
+      <p>Daylight does not use Google user data to develop, improve or train generalized artificial-intelligence or machine-learning models.</p>
+
+      <h2 id="retention">4. Retention, revocation and deletion</h2>
+      <ul>
+        <li><strong>Disconnect in Daylight:</strong> choose <strong>Disconnect</strong> in Settings → Daylight → Google Calendar &amp; Tasks. Daylight stops syncing, deletes the refresh token from your device and asks Google to revoke access.</li>
+        <li><strong>Revoke in your Google Account:</strong> you can also remove Daylight’s access at any time at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+        <li><strong>Delete local data:</strong> notes created for your events remain in your vault until you delete them, like any other note. Removing the Daylight plugin and its notes removes Daylight’s copies from your device. Events and tasks already synced to Google remain in your Google account until you delete them there.</li>
+      </ul>
+      <p>Because we never receive your data, we hold nothing about you that would need to be deleted.</p>
+
+      <h2 id="security">5. Security</h2>
+      <p>Daylight signs in with OAuth 2.0 in your system browser, using PKCE and a temporary listener on your own computer (<code>127.0.0.1</code>) that closes when sign-in completes. All communication with Google uses HTTPS. Tokens are kept in Obsidian’s secret storage, which other plugins installed in the same vault can also access, so install only plugins you trust. Daylight’s source code is public on <a href="https://github.com/Gonsix/daylight">GitHub</a> for anyone to review.</p>
+
+      <h2 id="website">6. This website</h2>
+      <p>This website is hosted on GitHub Pages. It uses no cookies, analytics or third-party scripts and does not load external fonts. GitHub may process technical information such as your IP address when you visit; see the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub General Privacy Statement</a>.</p>
+
+      <h2 id="children">7. Children</h2>
+      <p>Daylight is not directed to children under 13, or under the minimum age required in your country, and we do not knowingly collect information from children.</p>
+
+      <h2 id="changes">8. Changes to this policy</h2>
+      <p>If we change this policy, we will update this page and its effective date. Significant changes, such as a new type of data or a new way of handling it, will also be noted in Daylight’s release notes before they take effect.</p>
+
+      <h2 id="contact">9. Contact</h2>
+      <p>For questions about this policy or Daylight’s handling of data, please <a href="https://github.com/Gonsix/daylight/issues">open an issue on GitHub</a>. Please do not include personal information or the content of your notes in a public issue.</p>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <ul class="footer-links">
+        <li><a href="../">Home</a></li>
+        <li><a href="https://github.com/Gonsix/daylight">Source code</a></li>
+        <li><a href="https://github.com/Gonsix/daylight/issues">Support</a></li>
+        <li><a href="https://github.com/Gonsix/daylight/blob/main/LICENSE">MIT License</a></li>
+        <li><a href="../ja/privacy/" hreflang="ja" lang="ja">日本語</a></li>
+      </ul>
+      <p>© 2026 Gonsix. Daylight is an independent open-source project and is not affiliated with or endorsed by Obsidian or Google. Google Calendar and Google Tasks are trademarks of Google LLC.</p>
+    </div>
+  </footer>
+</body>
+</html>
