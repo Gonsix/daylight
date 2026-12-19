@@ -158,6 +158,69 @@ export function handleAppCommandEnterKeyDown(
   if (!event.repeat) save();
 }
 
+export function isCommandF(event: {
+  key?: string;
+  metaKey?: boolean;
+  ctrlKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+}): boolean {
+  return Boolean(event.metaKey) && !event.ctrlKey && !event.altKey && !event.shiftKey && (event.key ?? '').toLowerCase() === 'f';
+}
+
+/**
+ * Obsidian View.scope handler for Command+F: focuses the dashboard search bar.
+ * Returns `undefined` when no search handler is mounted so Obsidian handles the shortcut normally;
+ * returns `false` after focusing to block `app.scope`.
+ */
+export function handleScopeCommandF(
+  event: {
+    defaultPrevented?: boolean;
+    isComposing?: boolean;
+    nativeEvent?: { isComposing?: boolean };
+    keyCode?: number;
+  },
+  getFocusHandler: () => (() => void) | null | undefined,
+): false | undefined {
+  if (event.defaultPrevented || isImeComposition(event)) return undefined;
+  const focus = getFocusHandler();
+  if (!focus) return undefined;
+  focus();
+  return false;
+}
+
+/**
+ * DOM onKeyDown handler on `.daylight-app` for Command+F.
+ * - In DaylightView (`managedByViewScope: true`), lets Command+F bubble to Obsidian's Keymap so
+ *   pushed Modal/Menu/Popover scopes win before DaylightView.scope.
+ * - In embeds/standalone (`managedByViewScope: false`), focuses the search bar directly
+ *   when no Obsidian overlay is open.
+ */
+export function handleAppCommandFKeyDown(
+  event: {
+    key: string;
+    metaKey: boolean;
+    ctrlKey: boolean;
+    altKey: boolean;
+    shiftKey: boolean;
+    defaultPrevented: boolean;
+    isComposing?: boolean;
+    nativeEvent?: { isComposing?: boolean };
+    keyCode?: number;
+    currentTarget: { ownerDocument?: Pick<Document, 'querySelector'> | null } | null;
+    preventDefault: () => void;
+    stopPropagation: () => void;
+  },
+  options: { managedByViewScope: boolean; focusSearch: () => void },
+): void {
+  if (!isCommandF(event) || event.defaultPrevented || isImeComposition(event)) return;
+  if (options.managedByViewScope) return;
+  if (hasOpenObsidianOverlay(event.currentTarget?.ownerDocument)) return;
+  event.preventDefault();
+  event.stopPropagation();
+  options.focusSearch();
+}
+
 /** Submit through the normal form path so validation and save guards still apply. */
 export function submitOnCommandEnter(event:TargetedKeyboardEvent<HTMLFormElement>,blocked=false):void {
   if(!event.metaKey||event.ctrlKey||event.altKey||event.shiftKey||!['Enter','Return'].includes(event.key)

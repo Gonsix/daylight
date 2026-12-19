@@ -4,7 +4,7 @@ import React from 'preact/compat';
 import { createRoot } from 'preact/compat/client';
 type Root = ReturnType<typeof createRoot>;
 import { ItemView, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, Scope, Setting, WorkspaceLeaf, addIcon, parseYaml, requireApiVersion } from 'obsidian';
-import { Daylight, type DetailSaveHandlerRef, type EscapeHandlerRef } from './Daylight';
+import { Daylight, type DetailSaveHandlerRef, type EscapeHandlerRef, type SearchFocusHandlerRef } from './Daylight';
 import { DaylightStore } from './store';
 import { GoogleController } from './google/controller';
 import { validDay } from './model';
@@ -14,7 +14,7 @@ import { DEFAULT_REMINDER_MINUTES, isReminderMinute, parseReminderMinute } from 
 import { startEventReminders } from './reminders';
 import { isReminderTone, REMINDER_TONES, ReminderSound, type ReminderTone } from './reminder-sound';
 import { applyThemeAttribute, bindThemeAttribute, DEFAULT_THEME, isTheme, parseTheme, setTheme, THEMES, themeLabel, type ThemeId } from './theme';
-import { handleScopeCommandEnter, handleScopeEscape } from './shortcuts';
+import { handleScopeCommandEnter, handleScopeCommandF, handleScopeEscape } from './shortcuts';
 
 const timerHost = window;
 
@@ -238,14 +238,15 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { error: b
   componentDidCatch(error: Error) { console.error('Daylight:', error); }
   render() { return this.state.error ? <p className="daylight-error" role="alert">{t("表示できませんでした。ビューを開き直してください。")}</p> : this.props.children; }
 }
-function render(root: Root, store: DaylightStore, date: string | null = null, escapeRef?: EscapeHandlerRef, saveDetailRef?: DetailSaveHandlerRef) {
-  root.render(<Boundary><Daylight store={store} initialDate={date} escapeRef={escapeRef} saveDetailRef={saveDetailRef} /></Boundary>);
+function render(root: Root, store: DaylightStore, date: string | null = null, escapeRef?: EscapeHandlerRef, saveDetailRef?: DetailSaveHandlerRef, focusSearchRef?: SearchFocusHandlerRef) {
+  root.render(<Boundary><Daylight store={store} initialDate={date} escapeRef={escapeRef} saveDetailRef={saveDetailRef} focusSearchRef={focusSearchRef} /></Boundary>);
 }
 class DaylightView extends ItemView {
   private root: Root | null = null;
   private stopTheme: (() => void) | null = null;
   private escapeRef: EscapeHandlerRef = { current: null };
   private saveDetailRef: DetailSaveHandlerRef = { current: null };
+  private focusSearchRef: SearchFocusHandlerRef = { current: null };
   constructor(leaf: WorkspaceLeaf, private store: DaylightStore) {
     super(leaf);
     if (typeof Scope === 'function') {
@@ -253,6 +254,7 @@ class DaylightView extends ItemView {
       this.scope = new Scope(parentScope);
       this.scope.register([], 'Escape', evt => handleScopeEscape(evt, () => this.escapeRef.current?.()));
       this.scope.register(['Meta'], 'Enter', evt => handleScopeCommandEnter(evt, () => this.saveDetailRef.current));
+      this.scope.register(['Meta'], 'f', evt => handleScopeCommandF(evt, () => this.focusSearchRef.current));
     }
   }
   getViewType() { return VIEW_TYPE; }
@@ -261,9 +263,9 @@ class DaylightView extends ItemView {
   async onOpen() {
     this.contentEl.empty(); this.contentEl.addClass('daylight-host');
     this.stopTheme = bindThemeAttribute(this.contentEl, this.store.theme);
-    this.root = createRoot(this.contentEl); render(this.root, this.store, null, this.escapeRef, this.saveDetailRef);
+    this.root = createRoot(this.contentEl); render(this.root, this.store, null, this.escapeRef, this.saveDetailRef, this.focusSearchRef);
   }
-  async onClose() { this.escapeRef.current = null; this.saveDetailRef.current = null; this.stopTheme?.(); this.stopTheme = null; this.root?.unmount(); this.root = null; }
+  async onClose() { this.escapeRef.current = null; this.saveDetailRef.current = null; this.focusSearchRef.current = null; this.stopTheme?.(); this.stopTheme = null; this.root?.unmount(); this.root = null; }
 }
 class DaylightEmbed extends MarkdownRenderChild {
   private root: Root | null = null;

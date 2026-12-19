@@ -3,7 +3,7 @@ i18n.setLanguage('ja');
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { TargetedKeyboardEvent } from 'preact';
-import { confirmRangeOnEnter, handleAppCommandEnterKeyDown, handleAppEscapeKeyDown, handleScopeCommandEnter, handleScopeEscape, resolveDashboardEscape, submitOnCommandEnter } from '../src/shortcuts';
+import { confirmRangeOnEnter, handleAppCommandEnterKeyDown, handleAppCommandFKeyDown, handleScopeCommandF, handleAppEscapeKeyDown, handleScopeCommandEnter, handleScopeEscape, resolveDashboardEscape, submitOnCommandEnter } from '../src/shortcuts';
 
 function fixture(patch:Record<string,unknown>={},disabled=false) {
   let submissions=0,prevented=false,stopped=false;
@@ -200,4 +200,30 @@ test('handleAppCommandEnterKeyDown delegates to DaylightView.scope when managed 
   handleAppCommandEnterKeyDown(repeated.event, { managedByViewScope: false, getSaveHandler: () => handler });
   assert.deepEqual(repeated.result(), { prevented: true, stopped: true });
   assert.equal(saves, 2);
+});
+
+function findEvent(patch:Record<string,unknown>={}) {
+  let prevented=false,stopped=false;
+  const event={key:'f',metaKey:true,ctrlKey:false,altKey:false,shiftKey:false,defaultPrevented:false,keyCode:70,
+    currentTarget:{ownerDocument:{querySelector:()=>null}},preventDefault:()=>{prevented=true;},stopPropagation:()=>{stopped=true;},...patch};
+  return {event,result:()=>({prevented,stopped})};
+}
+test('Command+F focuses the dashboard search through the view scope',()=>{
+  let focused=0;
+  assert.equal(handleScopeCommandF({},()=>()=>{focused++;}),false);
+  assert.equal(focused,1);
+  assert.equal(handleScopeCommandF({},()=>null),undefined);
+  assert.equal(handleScopeCommandF({keyCode:229},()=>()=>{focused++;}),undefined);
+  assert.equal(focused,1);
+});
+test('embedded Command+F focuses search directly unless an overlay is open or modifiers differ',()=>{
+  let focused=0;const focusSearch=()=>{focused++;};
+  const ok=findEvent();handleAppCommandFKeyDown(ok.event,{managedByViewScope:false,focusSearch});
+  assert.equal(focused,1);assert.deepEqual(ok.result(),{prevented:true,stopped:true});
+  const managed=findEvent();handleAppCommandFKeyDown(managed.event,{managedByViewScope:true,focusSearch});
+  const overlay=findEvent({currentTarget:{ownerDocument:{querySelector:()=>({})}}});handleAppCommandFKeyDown(overlay.event,{managedByViewScope:false,focusSearch});
+  for(const patch of [{metaKey:false},{ctrlKey:true},{altKey:true},{shiftKey:true},{key:'g'},{keyCode:229}]){
+    handleAppCommandFKeyDown(findEvent(patch).event,{managedByViewScope:false,focusSearch});
+  }
+  assert.equal(focused,1);
 });

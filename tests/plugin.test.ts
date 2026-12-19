@@ -583,12 +583,12 @@ test('theme setting renders swatch preview, persists changes, localizes default 
   assert.ok(registrations.notices.length > 0);
 });
 
-test('DaylightView binds a Scope rooted at app.scope for Escape and sidebar Command+Enter', async () => {
+test('DaylightView binds a Scope rooted at app.scope for Escape, sidebar Command+Enter and Command+F', async () => {
   const { plugin, registrations } = await loadPlugin();
   const view = registrations.view.factory({});
   assert.ok(view.scope);
   assert.equal(view.scope.parent, plugin.app.scope);
-  assert.equal(view.scope.handlers.length, 2);
+  assert.equal(view.scope.handlers.length, 3);
 
   const escapeHandler = view.scope.handlers[0];
   assert.deepEqual([...escapeHandler.modifiers], []);
@@ -623,4 +623,15 @@ test('DaylightView binds a Scope rooted at app.scope for Escape and sidebar Comm
 
   assert.equal(saveHandler.func({ isComposing: true }), undefined);
   assert.equal(saveCalls, 1);
+
+  const findHandler = view.scope.handlers[2];
+  assert.deepEqual([...findHandler.modifiers], ['Meta']);
+  assert.equal(findHandler.key, 'f');
+  assert.equal(findHandler.func({ defaultPrevented: false }), undefined);
+  let findCalls = 0;
+  view.focusSearchRef.current = () => { findCalls++; };
+  assert.equal(findHandler.func({ defaultPrevented: false }), false);
+  assert.equal(findCalls, 1);
+  assert.equal(findHandler.func({ isComposing: true }), undefined);
+  assert.equal(findCalls, 1);
 });

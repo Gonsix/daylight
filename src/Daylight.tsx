@@ -13,12 +13,13 @@ import { isTaskRunning } from './execution';
 import { openDeleteNoteModal } from './DeleteNoteModal';
 import { Kanban, kanbanTasks } from './Kanban';
 import { TaskProperties, type TaskSaveRef } from './TaskProperties';
-import { handleAppCommandEnterKeyDown, handleAppEscapeKeyDown, resolveDashboardEscape } from './shortcuts';
+import { handleAppCommandEnterKeyDown, handleAppCommandFKeyDown, handleAppEscapeKeyDown, resolveDashboardEscape } from './shortcuts';
 import { centeredScrollTop, dayKey, dayStart, hasSchedule, isActive, isStatus, Item, moveDay, STATUS, Status, TaskTab, timeline, timelineCandidates, timeLabel } from './model';
 import { useTheme, type ThemeId } from './theme';
 
 export type EscapeHandlerRef = { current: (() => void) | null };
 export type DetailSaveHandlerRef = { current: (() => void) | null };
+export type SearchFocusHandlerRef = { current: (() => void) | null };
 
 function Icon({ name, size = 16 }: { name: string; size?: number }) {
   const paths: Record<string, React.ReactNode> = {
@@ -224,7 +225,7 @@ function Loading({ language, theme }: { language: Language; theme: ThemeId }) {
   </div>;
 }
 
-export function Daylight({ store, initialDate = null, escapeRef, saveDetailRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef }) {
+export function Daylight({ store, initialDate = null, escapeRef, saveDetailRef, focusSearchRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef; focusSearchRef?: SearchFocusHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const readySnapshot = store.isReady ?? alwaysReady;
@@ -233,10 +234,10 @@ export function Daylight({ store, initialDate = null, escapeRef, saveDetailRef }
   const language = store.language ?? DEFAULT_LANGUAGE;
   const theme = store.theme ?? activeTheme;
   if (!ready) return <Loading language={language} theme={theme} />;
-  return <PreparedDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} saveDetailRef={saveDetailRef} />;
+  return <PreparedDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} saveDetailRef={saveDetailRef} focusSearchRef={focusSearchRef} />;
 }
 
-function PreparedDashboard({ store, initialDate, escapeRef, saveDetailRef }: { store: DaylightStore; initialDate: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef }) {
+function PreparedDashboard({ store, initialDate, escapeRef, saveDetailRef, focusSearchRef }: { store: DaylightStore; initialDate: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef; focusSearchRef?: SearchFocusHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const theme = store.theme ?? activeTheme;
@@ -253,13 +254,13 @@ function PreparedDashboard({ store, initialDate, escapeRef, saveDetailRef }: { s
   }, []);
   return <div className="daylight-prepared" ref={host}>
     <div className={visible ? '' : 'daylight-pending'} aria-hidden={!visible} inert={!visible}>
-      <DaylightDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} saveDetailRef={saveDetailRef} />
+      <DaylightDashboard store={store} initialDate={initialDate} escapeRef={escapeRef} saveDetailRef={saveDetailRef} focusSearchRef={focusSearchRef} />
     </div>
     {!visible && <div className="daylight-loading-overlay"><Loading language={store.language ?? DEFAULT_LANGUAGE} theme={theme} /></div>}
   </div>;
 }
 
-function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef }) {
+function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef, focusSearchRef }: { store: DaylightStore; initialDate?: string | null; escapeRef?: EscapeHandlerRef; saveDetailRef?: DetailSaveHandlerRef; focusSearchRef?: SearchFocusHandlerRef }) {
   useLanguage();
   const activeTheme = useTheme();
   const theme = store.theme ?? activeTheme;
@@ -275,6 +276,19 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
   const root = useRef<HTMLDivElement>(null), focusReturn = useRef<HTMLElement | null>(null);
   const localSaveDetailRef = useRef<(() => void) | null>(null);
   const activeSaveDetailRef = saveDetailRef ?? localSaveDetailRef;
+  const focusSearch = () => {
+    const input = root.current?.querySelector<HTMLInputElement>('.daylight-kanban-search input');
+    if (!input) return;
+    input.focus({ preventScroll: true });
+    input.select();
+  };
+  const focusSearchAction = useRef(focusSearch);
+  focusSearchAction.current = focusSearch;
+  useEffect(() => {
+    if (!focusSearchRef) return;
+    focusSearchRef.current = () => focusSearchAction.current();
+    return () => { focusSearchRef.current = null; };
+  }, [focusSearchRef]);
   useEffect(() => { const id = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(id); }, []);
   const select = (path: string, event?: TargetedMouseEvent<HTMLElement>) => {
     if (event && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void store.open(path, true).catch(e => new Notice(errorMessage(e))); return; }
@@ -341,6 +355,7 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
   return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} data-daylight-theme={theme} tabIndex={-1} ref={root} onKeyDown={e => {
     handleAppEscapeKeyDown(e, { managedByViewScope: !!escapeRef, onEscape: () => escapeAction.current() });
     handleAppCommandEnterKeyDown(e, { managedByViewScope: !!saveDetailRef, getSaveHandler: () => activeSaveDetailRef.current });
+    handleAppCommandFKeyDown(e, { managedByViewScope: !!focusSearchRef, focusSearch: () => focusSearchAction.current() });
   }}>
     <header className="daylight-header">
       <div className="daylight-date-nav"><button className="daylight-icon-button" aria-label={t("前日")} onClick={() => setDay(moveDay(day, -1))}><Icon name="left" /></button>
