@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Add optional Google Calendar event sync and Google Tasks completion sync. Desktop sign-in supports PKCE and loopback redirects without a hosted service.
+- Choose the properties shared in Google notes and descriptions. Existing notes are opt-in.
+- Google sync requires Obsidian 1.11.4 for SecretStorage. Local features still support 1.8.7.
+
 ## 0.5.5
 
 - Turn on **All-day** below Start and End to schedule an event for one day or a range of dates, including the end date.

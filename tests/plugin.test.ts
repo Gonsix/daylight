@@ -9,7 +9,7 @@ import vm from 'node:vm';
 import { createRequire } from 'node:module';
 
 async function loadPlugin(saved: any = null, existing: any[] = [], storageError?: Error, modernSettings = false, macOS = false) {
-  const result=await build({loader:{'.md':'text'},entryPoints:[path.resolve('src/main.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','preact','preact/*']});
+  const result=await build({loader:{'.md':'text'},entryPoints:[path.resolve('src/main.tsx')],bundle:true,write:false,format:'cjs',platform:'node',external:['./i18n','obsidian','electron','preact','preact/*']});
   const registrations:any={notices:[],errors:[],openedLeaves:[],leafArgs:[],revealedLeaves:[],scopes:[]};
   let layoutReady=false;
   class Plugin {

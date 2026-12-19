@@ -21,7 +21,7 @@ assert.equal(manifest.isDesktopOnly, false);
 assert.ok((await readFile('CHANGELOG.md', 'utf8')).includes(`## ${version}`));
 for (const output of Object.values(metadata.outputs)) {
   for (const entry of output.imports) {
-    if (entry.external) assert.equal(entry.path, 'obsidian', 'Unexpected external runtime dependency');
+    if (entry.external) assert.ok(['obsidian','node:http','electron'].includes(entry.path), 'Unexpected external runtime dependency');
   }
 }
 const bundled = new Set(Object.keys(metadata.inputs).flatMap(input => {

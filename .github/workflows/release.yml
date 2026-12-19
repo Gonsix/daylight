@@ -23,6 +23,10 @@ jobs:
         run: node -e 'if (process.env.GITHUB_REF_NAME !== JSON.parse(require("fs").readFileSync("manifest.json")).version) process.exit(1)'
       - run: npm ci
       - run: npm run release:prepare
+        env:
+          DAYLIGHT_AUTH_ORIGIN: ${{ vars.DAYLIGHT_AUTH_ORIGIN }}
+          DAYLIGHT_GOOGLE_CLIENT_ID: ${{ vars.DAYLIGHT_GOOGLE_CLIENT_ID }}
+          DAYLIGHT_GOOGLE_CLIENT_SECRET: ${{ secrets.DAYLIGHT_GOOGLE_CLIENT_SECRET }}
       - name: Attest release assets
         uses: actions/attest@v4
         with:

@@ -6,6 +6,7 @@ type Root = ReturnType<typeof createRoot>;
 import { ItemView, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingTab, Scope, Setting, WorkspaceLeaf, addIcon, parseYaml, requireApiVersion } from 'obsidian';
 import { Daylight, type DetailSaveHandlerRef, type EscapeHandlerRef } from './Daylight';
 import { DaylightStore } from './store';
+import { GoogleController } from './google/controller';
 import { validDay } from './model';
 import { DAYLIGHT_ICON, DAYLIGHT_ICON_SVG } from './icon';
 import { DEFAULT_ROOT, storageRoot } from './storage';
@@ -30,6 +31,7 @@ const DEFAULT_SETTINGS: DaylightSettings = {
 };
 
 class DaylightSettingTab extends PluginSettingTab {
+  hide() { this.dashboard.google?.hide(); }
   constructor(private dashboard: DaylightPlugin) { super(dashboard.app, dashboard); }
   private soundPreferenceSave = Promise.resolve();
   private themeSave = Promise.resolve();
@@ -44,6 +46,11 @@ class DaylightSettingTab extends PluginSettingTab {
       { name: t("リマインダーの通知"), desc: '', render: (setting: Setting) => this.renderReminderNotification(setting) },
       { name: t("通知音の種類"), desc: '', render: (setting: Setting) => this.renderReminderTone(setting) },
       { name: t("通知音の音量"), desc: '', render: (setting: Setting) => this.renderReminderVolume(setting) },
+      { name: 'Google Calendar & Tasks', desc: '', render: (setting: Setting) => {
+        if (this.dashboard.google) this.dashboard.google.render(setting,()=>this.refresh());
+        else setting.setDesc(this.dashboard.settings.language === 'ja'
+          ? 'Google連携にはObsidian 1.11.4以降が必要です。' : 'Google sync requires Obsidian 1.11.4 or later.');
+      } },
     ];
   }
   // Obsidian versions before 1.13 still need the imperative renderer.
@@ -270,6 +277,7 @@ class DaylightEmbed extends MarkdownRenderChild {
   onunload() { this.stopTheme?.(); this.stopTheme = null; this.root?.unmount(); this.root = null; }
 }
 export default class DaylightPlugin extends Plugin {
+  google?: GoogleController;
   store!: DaylightStore;
   private readonly reminderAudio = new ReminderSound();
   private openCommand: import('obsidian').Command | null = null;
@@ -295,6 +303,14 @@ export default class DaylightPlugin extends Plugin {
     setTheme(this.settings.theme);
     this.addSettingTab(new DaylightSettingTab(this));
     this.store = new DaylightStore(this.app, this, this.settings.rootFolder);
+    if (requireApiVersion('1.11.4') && this.app.secretStorage) {
+      const secrets = this.app.secretStorage;
+      this.google = new GoogleController(this.store, this, {
+        get:key=>secrets.getSecret(key),
+        set:(key,value)=>secrets.setSecret(key,value),
+      });
+      this.store.google = this.google;
+    }
     this.store.sortOrderGap = this.settings.sortOrderGap;
     this.store.language = this.settings.language;
     this.store.theme = this.settings.theme;
@@ -364,6 +380,7 @@ export default class DaylightPlugin extends Plugin {
         if (active) new Notice(t("Daylightフォルダを準備できませんでした。設定の配置場所と書き込み権限を確認してください。"));
       }
       if (active) await this.store.prepareStartup();
+      if (active) this.google?.start();
       if (active && this.settings.openOnStartup) {
         await openExisting().catch(error => {
           console.error(t("Daylight: 起動時の表示に失敗しました。"), error);

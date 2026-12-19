@@ -1,0 +1,114 @@
+import { parseYaml, stringifyYaml, TFile } from 'obsidian';
+import { eventDocument } from '../event';
+import { taskDocument } from '../task';
+import { dayKey, titleFor } from '../model';
+import { recordWorkStatus } from '../execution';
+import type { DaylightStore } from '../store';
+import { Conflict, type Fields, type Kind, type Schedule, safeName } from './properties';
+import type { Notes, Note } from './sync';
+
+const yaml = {parse:parseYaml,stringify:stringifyYaml};
+function fields(s:Schedule) {
+  return {target_date:s.start.slice(0,10), schedule_start:s.start, schedule_end:s.end,
+    all_day:s.allDay || undefined, timezone:s.zone || undefined};
+}
+function serialize(fm:Fields, body:string, nl:string) {
+  return ['---',stringifyYaml(fm).trimEnd().replace(/\r?\n/g,nl),'---',body].join(nl);
+}
+const documentFor = (kind:Kind) => kind === 'task' ? taskDocument : eventDocument;
+
+export class VaultNotes implements Notes {
+  constructor(private store:DaylightStore) {}
+  private get app() {return this.store.app;}
+  id(path:string) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    const id:unknown = file instanceof TFile && this.app.metadataCache.getFileCache(file)?.frontmatter?.daylight_id;
+    return typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) ? id : '';
+  }
+  async enroll(file:TFile, kind:Kind) {
+    const id = crypto.randomUUID().replace(/-/g,'');
+    await this.store.withGoogleWrite(async () => {
+      await this.app.vault.process(file, content => {
+        if (this.store.storage.kind(file.path) !== kind) throw new Conflict();
+        const doc = documentFor(kind)(content,yaml);
+        if (doc.fm.daylight_id) throw new Conflict();
+        doc.fm.daylight_id = id;
+        return serialize(doc.fm,doc.body,doc.newline);
+      });
+    });
+    return id;
+  }
+
+  async list() {
+    const notes:Note[] = [];
+    for (const file of this.store.storage.markdownFiles()) {
+      const kind = this.store.storage.kind(file.path), id = this.id(file.path);
+      if (!id || (kind !== 'task' && kind !== 'event')) continue;
+      const content = await this.app.vault.cachedRead(file);
+      let fm:Fields;
+      try { fm = documentFor(kind)(content,yaml).fm; }
+      catch { continue; }
+      if (fm.daylight_id === id) notes.push({id,kind,title:titleFor(file.basename,kind),fm,path:file.path});
+    }
+    return notes;
+  }
+
+  private destination(name:string, day:string, current = '') {
+    const root = this.store.storage.folder('event');
+    for (let i=0; i<10000; i++) {
+      const path = root+'/'+name+' '+day+(i ? ' '+i : '')+'.md';
+      if (path === current || !this.app.vault.getAbstractFileByPath(path)) return path;
+    }
+    throw new Conflict();
+  }
+
+  async importEvent(id:string, event:Schedule):Promise<Note> {
+    const title = safeName(event.title);
+    const fm:Fields = {...fields(event), 'created at':dayKey(),tags:['event'],status:'todo',
+      daylight_id:id,reminders_enabled:false};
+    let path = '';
+    await this.store.withGoogleWrite(async () => {
+      path = this.destination(title,event.start.slice(0,10));
+      await this.app.vault.create(path,serialize(fm,'','\n'));
+    });
+    return {id,kind:'event',title,path,fm};
+  }
+
+  async update(note:Note, edit:{event?:Schedule; completed?:number; removed?:boolean}) {
+    const file = this.app.vault.getAbstractFileByPath(note.path);
+    if (!(file instanceof TFile)) throw new Conflict();
+    const fm = {...note.fm};
+    let title = note.title;
+    if (edit.event) {
+      title = safeName(edit.event.title);
+      Object.assign(fm,fields(edit.event));
+    }
+    if (edit.completed !== undefined) {
+      fm.status = 'done';
+      try { recordWorkStatus(fm,note.fm.status,edit.completed); } catch { throw new Conflict(); }
+    }
+    if (edit.removed) {
+      fm.status = 'cancelled';
+      fm.google_deleted = true;
+      fm.reminders_enabled = false;
+    }
+    await this.store.withGoogleWrite(async () => {
+      const dest = edit.event ? this.destination(title,edit.event.start.slice(0,10),file.path) : file.path;
+      let previous = '';
+      const written = await this.app.vault.process(file,latest => {
+        const doc = documentFor(note.kind)(latest,yaml);
+        if (file.path !== note.path || JSON.stringify(doc.fm) !== JSON.stringify(note.fm)) throw new Conflict();
+        previous = latest;
+        return serialize(fm,doc.body,doc.newline);
+      });
+      if (dest !== file.path) {
+        try { await this.app.fileManager.renameFile(file,dest); }
+        catch {
+          if (file.path === note.path) await this.app.vault.process(file,latest => latest === written ? previous : latest);
+          throw new Conflict();
+        }
+      }
+    });
+    return {...note,path:file.path,fm,title};
+  }
+}

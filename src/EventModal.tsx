@@ -52,6 +52,8 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
   const reminderSection = useRef<HTMLFieldSetElement>(null);
   const pendingReminderFocus = useRef<number | 'switch' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteGoogle, setDeleteGoogle] = useState(false);
+  const [sync,setSync] = useState(store.google?.defaultSync('event'));
   const saving = useRef(false);
   const projects = store.items().filter(i => i.kind === 'project' && ((!i.archived && isActive(i)) || i.path === seed.projectPath));
   const set = (key: Exclude<keyof EventInput, 'reminderMinutes' | 'remindersEnabled' | 'allDay'>, value: string) => {
@@ -97,7 +99,7 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
     try { validateEvent(changed); } catch (e) { setError((e as Error).message); return; }
     saving.current = true; setBusy(true); setError('');
     try {
-      if (snapshot) await store.updateEvent(snapshot,changed); else await store.createEvent(changed);
+      if (snapshot) await store.updateEvent(snapshot,changed); else await store.createEvent(changed,sync);
       new Notice(snapshot ? t("予定を更新しました。") : t("予定を追加しました。")); close();
     }
     catch (e) { setError((e as Error).message); saving.current = false; setBusy(false); }
@@ -109,6 +111,7 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
       <label className="daylight-form-field"><span>{t("終了")}</span><input type={input.allDay ? 'date' : 'datetime-local'} required step={input.allDay ? 1 : 60} min={input.allDay ? input.start : undefined} value={input.end} onChange={e => set('end',e.currentTarget.value)} /></label>
     </div>
     <EventSwitch label={t("終日")} checked={!!input.allDay} onChange={toggleAllDay} />
+    {!snapshot && sync !== undefined && <EventSwitch label="Google Calendar" checked={sync} onChange={setSync} />}
     {rangeError && <p className="daylight-error" role="alert">{rangeError}</p>}
     <div className="daylight-form-times">
       <label className="daylight-form-field"><span>{t("プロジェクト")}</span><select value={input.projectPath} onChange={e => set('projectPath',e.currentTarget.value)}><option value="">{t("未設定")}</option>
@@ -155,10 +158,11 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
     {snapshot?.notes && <div className="daylight-existing-notes">{snapshot.notes}</div>}
     <label className="daylight-form-field"><span>{snapshot ? t("メモを追記") : t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>
     {error && <p className="daylight-error" role="alert">{error}</p>}
-    {confirmDelete && <div className="daylight-delete-confirm" role="alert"><p>{t("予定ノートをゴミ箱に移します。")}</p><button type="button" onClick={() => setConfirmDelete(false)}>{t("戻る")}</button><button type="button" className="daylight-delete" onClick={() => { void (async () => {
+    {confirmDelete && snapshot && store.google?.canDelete(snapshot.path) && <EventSwitch label={store.language === 'ja' ? 'Googleカレンダーからも削除' : 'Also delete from Google Calendar'} checked={deleteGoogle} onChange={setDeleteGoogle} />}
+    {confirmDelete && <div className="daylight-delete-confirm" role="alert"><p>{t("予定ノートをゴミ箱に移します。")}</p><button type="button" onClick={() => {setDeleteGoogle(false);setConfirmDelete(false);}}>{t("戻る")}</button><button type="button" className="daylight-delete" onClick={() => { void (async () => {
       if (!snapshot || saving.current) return;
       saving.current=true;setBusy(true);setError('');
-      try { await store.deleteEvent(snapshot);new Notice(t("予定をゴミ箱に移しました。"));close(); }
+      try { await store.deleteEvent(snapshot,deleteGoogle);new Notice(t("予定をゴミ箱に移しました。"));close(); }
       catch (e) { setError((e as Error).message);saving.current=false;setBusy(false); }
     })(); }}>{t("削除する")}</button></div>}
     <div className="daylight-form-actions">

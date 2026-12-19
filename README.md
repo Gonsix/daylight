@@ -77,19 +77,28 @@ Tasks, events, and projects are Markdown files you can open and edit normally. D
 
 ## Privacy and compatibility
 
-- **Works offline:** the plugin makes no network requests and includes no telemetry, ads, payments, or account requirement.
+- **Offline by default.** No account, network access or telemetry is needed for local use. Connecting to Google is optional.
+- **Google Calendar & Tasks (Obsidian 1.11.4+).** Choose **Settings → Daylight → Google Calendar & Tasks → Connect to Google**. Desktop sign-in uses your system browser, PKCE and a temporary local listener. A build without a bundled OAuth client ID lets you configure your own Desktop client. Mobile sign-in requires the optional [sign-in service](docs/google-sync.md). Connect one device per vault. Daylight sends titles, dates and selected properties directly to Google. People who can view an event may see its description. Note bodies and work sessions stay local.
 - **Vault storage:** notes, templates, and plugin settings stay inside your vault. The plugin does not access files outside the vault. Obsidian Sync or another sync service you enable operates separately.
 - **Platforms:** desktop and mobile, with Obsidian **1.8.7 or later**. Both light and dark themes are supported.
 
 ## Install
 
-Daylight requires **Obsidian 1.8.7 or later**. Manual installation is currently supported; community plugin listing is being prepared.
+Daylight is available in Obsidian's [community plugin directory](https://community.obsidian.md/plugins/daylight) and requires **Obsidian 1.8.7 or later**.
+
+1. In Obsidian, open **Settings → Community plugins**. If restricted mode is on, turn it off.
+2. Select **Browse**, search for **Daylight**, then select **Install**.
+3. Select **Enable**.
+
+Obsidian notifies you of updates in **Settings → Community plugins**. See the [changelog](CHANGELOG.md) for changes.
+
+### Install from GitHub (for developers)
 
 1. Download `main.js`, `manifest.json`, and `styles.css` from the [latest GitHub release](https://github.com/Gonsix/daylight/releases/latest).
 2. Create `.obsidian/plugins/daylight/` inside your vault and place the three files there. If you customized Obsidian's configuration folder, use that folder instead of `.obsidian`.
 3. Restart Obsidian, then enable **Daylight** in **Settings → Community plugins**.
 
-For an update, replace those same three files and reload Daylight; keep your existing `data.json`. See the [changelog](CHANGELOG.md) for changes.
+For an update, replace those same three files and reload Daylight; keep your existing `data.json`.
 
 For the current source version or local development, see [Build from source](#build-from-source).
 
@@ -144,7 +153,7 @@ If you omit `date`, notes in `daily_notes/01_daily/YYYY-MM-DD.md` use the date i
 - **Keep a backup before getting started.** Daylight edits the notes stored in your vault.
 - **Templates:** only the built-in date and frontmatter template tokens are expanded; arbitrary Templater JavaScript is not executed.
 - **Touch devices:** use the status and parent selectors when drag and drop is unavailable.
-- **Current limits:** Google Calendar sync and dragging an existing event to reschedule it are not included. Open the event form to change its time.
+- **Rescheduling.** Open the event form to change its time. Dragging an existing event is not supported.
 
 ## Build from source
 

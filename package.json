@@ -1,9 +1,10 @@
 {
   "name": "daylight",
-  "version": "0.5.5",
+  "version": "0.6.0",
   "private": true,
   "license": "MIT",
   "scripts": {
+    "google:auth": "node scripts/google-auth.mjs",
     "build": "node build.mjs",
     "build:install": "bash ./install.sh",
     "check": "tsc --noEmit",

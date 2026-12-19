@@ -16,6 +16,16 @@ const timerHost = window;
 export interface DeleteSnapshot { path: string; kind: 'task' | 'project'; content: string }
 
 export class DaylightStore {
+  google?: {
+    defaultSync(kind:'task'|'event'):boolean|undefined;
+    created(file:TFile,kind:'task'|'event'):void;
+    canDelete(path:string):boolean;
+    markDelete(path:string):()=>void;
+  };
+  async withGoogleWrite(work:()=>Promise<void>) {
+    await this.queue('__event_mutations__',work);
+    this.invalidate();
+  }
   readonly storage: DaylightStorage;
   private storageChanging = false;
   private listeners = new Set<() => void>();
@@ -143,6 +153,7 @@ export class DaylightStore {
       const kinds = (['task', 'event', 'project'] as Kind[]).filter(k => allTags.includes(k));
       if (kinds.length !== 1) return null;
       const kind = kinds[0];
+      if (kind === 'event' && fm.google_deleted === true) return null;
       if(this.storage.kind(file.path)!==kind)return null;
       const raw = typeof fm.status === 'string' ? fm.status.trim() : '';
       const override = this.overrides.get(file.path);
@@ -544,12 +555,14 @@ export class DaylightStore {
     }));
     return result!;
   }
-  async deleteEvent(snapshot: EventSnapshot) {
+  async deleteEvent(snapshot: EventSnapshot, alsoGoogle = false) {
     await this.queue('__event_mutations__', () => this.queue(snapshot.path, async () => {
       const file = this.file(snapshot.path), content = await this.app.vault.read(file);
       if (content !== snapshot.content) throw new Error(t("ノートが更新されています。予定を開き直してください。"));
       eventDocument(content, { parse: parseYaml, stringify: stringifyYaml });
+      const deleted = alsoGoogle ? this.google?.markDelete(snapshot.path) : undefined;
       await this.app.fileManager.trashFile(file);
+      deleted?.();
       this.overrides.delete(snapshot.path); this.invalidate();
     }));
   }
@@ -573,12 +586,14 @@ export class DaylightStore {
     });
     return result!;
   }
-  async createTask(input: TaskInput): Promise<TFile> {
+  async createTask(input: TaskInput, sync = this.google?.defaultSync('task')): Promise<TFile> {
     const { title, ...values } = taskValues(input);
-    return this.createNote('task', `${title} ${input.targetDate || 'TBD'}`, () => ({ ...values,
+    const file = await this.createNote('task', `${title} ${input.targetDate || 'TBD'}`, () => ({ ...values,
       project: this.projectLink(input.projectPath) || null,
       parent_task: input.parentPath ? this.taskReference(`[[${input.parentPath.replace(/\.md$/, '')}]]`, 'task', '') : null,
     }), input.memo);
+    if (sync) this.google?.created(file,'task');
+    return file;
   }
   async createProject(input: ProjectInput): Promise<TFile> {
     const { title, status } = projectValues(input);
@@ -587,7 +602,7 @@ export class DaylightStore {
       working_folder: input.workingFolder.trim() || null,
     }), input.memo, input.goal);
   }
-  async createEvent(input: EventInput): Promise<TFile> {
+  async createEvent(input: EventInput, sync = this.google?.defaultSync('event')): Promise<TFile> {
     const checked = validateEvent(input);
     let result: TFile | undefined;
     await this.queue('__event_mutations__', async () => {
@@ -608,6 +623,7 @@ export class DaylightStore {
       if (!result) throw new Error(t("重複しないノート名を確保できませんでした。"));
       this.invalidate();
     });
+    if (sync) this.google?.created(result!,'event');
     return result!;
   }
 }

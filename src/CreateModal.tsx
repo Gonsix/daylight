@@ -18,6 +18,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
   const [task, setTask] = useState<TaskInput>({ title: '', status: initialStatus, targetDate: day, start: '', end: '', due: '', projectPath, parentPath: '', memo: '' });
   const [project, setProject] = useState<ProjectInput>({ title: '', status: 'todo', parentPath: '', workingFolder: '', goal: '', memo: '' });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [sync,setSync] = useState(store.google?.defaultSync('task'));
   const saving = useRef(false);
   const isTask = kind === 'task', input = isTask ? task : project;
   const set = (key: keyof TaskInput | keyof ProjectInput, value: string) => {
@@ -37,7 +38,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
     catch (e) { setError((e as Error).message); return; }
     saving.current = true; setBusy(true); setError('');
     try {
-      if (isTask) await store.createTask(task); else await store.createProject(project);
+      if (isTask) await store.createTask(task,sync); else await store.createProject(project);
       new Notice(isTask ? t("タスクを追加しました。") : t("プロジェクトを追加しました。")); close();
     } catch (e) { setError((e as Error).message); saving.current = false; setBusy(false); }
   })(); }}>
@@ -63,7 +64,10 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
         {field('workingFolder',t("作業場所"))}
         <label className="daylight-form-field"><span>{t("ゴール")}</span><textarea rows={3} value={project.goal} onChange={e => set('goal',e.currentTarget.value)} /></label>
       </>}
-      <label className="daylight-form-field"><span>{t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>
+    {isTask && sync !== undefined && <label className="daylight-switch-row"><span>Google Tasks</span>
+      <span className="daylight-switch"><input type="checkbox" role="switch" checked={sync} onChange={e=>setSync(e.currentTarget.checked)} /><span className="daylight-switch-track" aria-hidden="true" /></span>
+    </label>}
+    <label className="daylight-form-field"><span>{t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>
       {error && <p className="daylight-error" role="alert">{error}</p>}
       <div className="daylight-form-actions"><button type="button" onClick={close}>{t("キャンセル")}</button>
         <button className="daylight-create" type="submit" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy}>{busy ? t("作成中…") : t("作成")}</button>

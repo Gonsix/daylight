@@ -1498,3 +1498,21 @@
 .daylight-theme-swatch.is-todo { background: var(--daylight-kanban-todo); }
 .daylight-theme-swatch.is-ongoing { background: var(--daylight-status-on-going); }
 .daylight-theme-swatch.is-done { background: var(--daylight-kanban-done); }
+
+/* Google sync sub-settings live inside the main settings row (Obsidian 1.13+ renders only that row). */
+.daylight-google-setting { flex-wrap: wrap; }
+.daylight-google-rows { flex: 1 0 100%; margin-top: var(--size-4-2, 8px); }
+.daylight-google-details > summary {
+  cursor: pointer;
+  padding: var(--size-4-2, 8px) 0;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+.daylight-google-details > summary:hover { color: var(--text-normal); }
+/* Google connection status in settings */
+.daylight-google-status .setting-item-name::before { content: '●'; margin-inline-end: 0.4em; }
+.daylight-google-status.is-syncing .setting-item-name::before,
+.daylight-google-status.is-connected .setting-item-name::before { color: var(--text-success); }
+.daylight-google-status.is-waiting .setting-item-name::before { color: var(--text-warning); }
+.daylight-google-status.is-error .setting-item-name::before { color: var(--text-error); }
+.daylight-google-status.is-disconnected .setting-item-name::before { color: var(--text-faint); }
