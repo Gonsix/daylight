@@ -44,8 +44,8 @@
         <h1 id="hero-title"><span class="phrase">1日の計画・実行・</span><span class="phrase">ふり返りを、</span><span class="phrase">Obsidianの中で。</span></h1>
         <p class="lead">Daylightは、1日のタイムライン、かんばん形式のタスク、プロジェクト、作業時間の記録をひとつの画面にまとめます。データはすべて、Vault内の普通のMarkdownノートとして保存されます。</p>
         <div class="actions">
-          <a class="button primary" href="https://github.com/Gonsix/daylight/releases/latest">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>最新版をダウンロード</a>
+          <a class="button primary" href="https://community.obsidian.md/plugins/daylight">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Obsidianで入手する</a>
           <a class="button secondary" href="#features">機能を見る</a>
         </div>
         <ul class="facts" aria-label="概要">
@@ -152,7 +152,8 @@
           <span class="kicker">オプション</span>
           <h2 id="google-title">GoogleカレンダーとGoogle ToDoリストとの同期</h2>
           <p class="status-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Daylightの次回リリースで提供予定</p>
-          <p>Googleアカウントと接続すると、Googleカレンダーの予定をDaylightのタイムラインに表示し、選んだ予定とタスクをGoogleに送れます。接続しなくても、Daylightのすべての機能を使えます。</p>
+          <p>GoogleカレンダーやGoogle ToDoリストとシームレスに連携するために、Google OAuthを使います。必要なのはGoogleにログインすることだけです。開発者はサーバーを持っていないため、あなたのデータが開発者に送られることはありません。</p>
+          <p>接続すると、Googleカレンダーの予定をDaylightのタイムラインに表示し、選んだ予定とタスクをGoogleに送れます。接続しなくても、Daylightのすべての機能を使えます。</p>
         </div>
 
         <div class="two">
@@ -197,12 +198,18 @@
         <div class="section-head">
           <span class="kicker">はじめかた</span>
           <h2 id="install-title">Daylightをインストールする</h2>
-          <p>Obsidian 1.8.7以降が必要です。Obsidianのコミュニティプラグイン一覧への掲載を準備中のため、現在は手動でインストールします。</p>
+          <p>DaylightはObsidianのコミュニティプラグイン一覧から入手できます。Obsidian 1.8.7以降が必要です。</p>
         </div>
+        <ol class="steps">
+          <li><div><strong>コミュニティプラグインを開く</strong><span>Obsidianで 設定 → コミュニティプラグイン を開きます。制限モードがオンの場合はオフにします。</span></div></li>
+          <li><div><strong>Daylightを探す</strong><span>「閲覧」を選び、「Daylight」で検索して「インストール」を選びます。<a href="https://community.obsidian.md/plugins/daylight">プラグイン一覧のDaylightのページ</a>から開くこともできます。</span></div></li>
+          <li><div><strong>Daylightを有効にする</strong><span>「有効化」を選びます。リボンの日の出アイコンから開けます。</span></div></li>
+        </ol>
+        <h3 class="subhead" id="manual-install">開発者向け：GitHubからインストールする</h3>
         <ol class="steps">
           <li><div><strong>プラグインをダウンロード</strong><span><a href="https://github.com/Gonsix/daylight/releases/latest">GitHubの最新リリース</a>から <code>main.js</code>・<code>manifest.json</code>・<code>styles.css</code> を入手します。</span></div></li>
           <li><div><strong>Vaultに追加</strong><span>Vault内に <code>.obsidian/plugins/daylight/</code> フォルダを作り、3つのファイルを入れます。</span></div></li>
-          <li><div><strong>Daylightを有効にする</strong><span>Obsidianを再起動し、設定 → コミュニティプラグイン でDaylightをオンにします。リボンの日の出アイコンから開けます。</span></div></li>
+          <li><div><strong>Daylightを有効にする</strong><span>Obsidianを再起動し、設定 → コミュニティプラグイン でDaylightをオンにします。</span></div></li>
         </ol>
         <p class="note">Daylightは管理するノートを編集するため、使い始める前にVaultのバックアップをおすすめします。質問や要望は<a href="https://github.com/Gonsix/daylight/issues">GitHubのIssue</a>からお寄せください。</p>
       </div>
