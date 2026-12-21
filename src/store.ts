@@ -36,7 +36,7 @@ export class DaylightStore {
   private itemCache = new Map<string, Item | null>();
   private notesCache = new Map<string, Promise<string>>();
   private orderOverrides = new Map<string, { value: number; previous: unknown }>();
-  private workOverrides = new Map<string, { sessions: WorkSession[]; taskStart: number | null; taskEnd: number | null; valueKey: string; previousKey: string }>();
+  private workOverrides = new Map<string, { sessions: WorkSession[]; valueKey: string; previousKey: string }>();
   private ready = false;
   private notifyTimer: number | null = null;
   sortOrderGap = 10000;
@@ -183,16 +183,12 @@ export class DaylightStore {
         } : {}),
         ...(() => {
           const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
-          const taskStart = dateTime(fm.task_start) ?? sessions[0]?.start ?? null;
-          const taskEnd = dateTime(fm.task_end) ?? (sessions.length ? sessions[sessions.length - 1].end : null);
-          const rawKey = this.workKey(sessions, taskStart, taskEnd);
+          const rawKey = this.workKey(sessions);
           const workOverride = this.workOverrides.get(file.path);
           if (workOverride && (rawKey === workOverride.valueKey || rawKey !== workOverride.previousKey)) this.workOverrides.delete(file.path);
           const active = this.workOverrides.get(file.path);
           return {
             completedAt: dateTime(fm['completed at']),
-            taskStart: active ? active.taskStart : taskStart,
-            taskEnd: active ? active.taskEnd : taskEnd,
             taskSessions: active ? active.sessions : sessions,
           };
         })(),
@@ -260,21 +256,19 @@ export class DaylightStore {
       this.invalidate(item.path);
     });
   }
-  private workKey(sessions: WorkSession[], taskStart: number | null, taskEnd: number | null): string {
-    return `${taskStart ?? ''}|${taskEnd ?? ''}|${sessions.map(s => `${s.start}..${s.end ?? ''}`).join(',')}`;
+  private workKey(sessions: WorkSession[]): string {
+    return JSON.stringify(sessions);
   }
   private captureWorkOverride(path: string, previousKey: string, fm: Record<string, unknown>) {
     const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
-    const taskStart = dateTime(fm.task_start) ?? sessions[0]?.start ?? null;
-    const taskEnd = dateTime(fm.task_end) ?? (sessions.length ? sessions[sessions.length - 1].end : null);
-    const valueKey = this.workKey(sessions, taskStart, taskEnd);
-    if (valueKey !== previousKey) this.workOverrides.set(path, { sessions, taskStart, taskEnd, valueKey, previousKey });
+    const valueKey = this.workKey(sessions);
+    if (valueKey !== previousKey) this.workOverrides.set(path, { sessions, valueKey, previousKey });
   }
   async setStatus(item: Item, status: string) {
     if (item.kind === 'event' || !isStatus(status)) throw new Error(t("状態を選択してください。"));
     await this.queue('__event_mutations__', () => this.queue(item.path, async () => {
       const order = item.kind === 'task' && item.status !== status ? await this.appendOrder(status, item.path) : null;
-      const previousKey = this.workKey(itemSessions(item), item.taskStart ?? null, item.taskEnd ?? null);
+      const previousKey = this.workKey(itemSessions(item));
       let updatedWork: Record<string, unknown> | null = null;
       await this.app.fileManager.processFrontMatter(this.file(item.path), (fm: Record<string, unknown>) => {
         if (valueText(fm.status).trim() !== item.status) throw new Error(t("状態が更新されています。再度選択してください。"));
@@ -294,13 +288,13 @@ export class DaylightStore {
       const order = item.status !== 'on_going' ? await this.appendOrder('on_going',item.path) : null;
       const file=this.file(item.path);
       const expectedSessions = itemSessions(item);
-      const previousKey = this.workKey(expectedSessions, item.taskStart ?? null, item.taskEnd ?? null);
+      const previousKey = this.workKey(expectedSessions);
       let updatedWork: Record<string, unknown> | null = null;
       await this.app.vault.process(file, content => {
         const yaml={parse:parseYaml,stringify:stringifyYaml};
         const {fm,body,newline}=taskDocument(content,yaml);
         const currentSessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
-        if (fm.status !== item.status || this.workKey(currentSessions, dateTime(fm.task_start), dateTime(fm.task_end)) !== previousKey) throw new Error(t("タスクが更新されています。開き直してください。"));
+        if (fm.status !== item.status || this.workKey(currentSessions) !== previousKey) throw new Error(t("タスクが更新されています。開き直してください。"));
         if (fm.status === 'on_going' && isFrontmatterRunning(fm)) throw new Error(t("すでに開始しています。"));
         const now=Date.now();
         const previous=fm.status;
@@ -315,12 +309,12 @@ export class DaylightStore {
   async pauseTask(item: Item) {
     if (item.kind !== 'task' || !isTaskRunning(item)) throw new Error(t("実行中のタスクを選び直してください。"));
     await this.queue('__event_mutations__', () => this.queue(item.path, async () => {
-      const previousKey = this.workKey(itemSessions(item), item.taskStart ?? null, item.taskEnd ?? null);
+      const previousKey = this.workKey(itemSessions(item));
       let updatedWork: Record<string, unknown> | null = null;
       await this.app.vault.process(this.file(item.path), content => {
         const {fm,body,newline}=taskDocument(content,{parse:parseYaml,stringify:stringifyYaml});
         const currentSessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
-        if (fm.status !== 'on_going' || !isFrontmatterRunning(fm) || this.workKey(currentSessions, dateTime(fm.task_start), dateTime(fm.task_end)) !== previousKey) throw new Error(t("タスクが更新されています。開き直してください。"));
+        if (fm.status !== 'on_going' || !isFrontmatterRunning(fm) || this.workKey(currentSessions) !== previousKey) throw new Error(t("タスクが更新されています。開き直してください。"));
         pauseWork(fm, Date.now());
         updatedWork = { ...fm };
         return `---${newline}${stringifyYaml(fm).trimEnd().replace(/\r?\n/g,newline)}${newline}---${newline}${body}`;
@@ -333,12 +327,12 @@ export class DaylightStore {
     if (item.kind !== 'task' || item.status !== 'on_going') throw new Error(t("実行中のタスクを選び直してください。"));
     await this.queue('__event_mutations__', () => this.queue(item.path, async () => {
       const order = await this.appendOrder('done',item.path);
-      const previousKey = this.workKey(itemSessions(item), item.taskStart ?? null, item.taskEnd ?? null);
+      const previousKey = this.workKey(itemSessions(item));
       let updatedWork: Record<string, unknown> | null = null;
       await this.app.vault.process(this.file(item.path), content => {
         const {fm,body,newline}=taskDocument(content,{parse:parseYaml,stringify:stringifyYaml});
         const currentSessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
-        if (fm.status !== 'on_going' || this.workKey(currentSessions, dateTime(fm.task_start), dateTime(fm.task_end)) !== previousKey) throw new Error(t("タスクが更新されています。開き直してください。"));
+        if (fm.status !== 'on_going' || this.workKey(currentSessions) !== previousKey) throw new Error(t("タスクが更新されています。開き直してください。"));
         fm.status='done';this.orderOverrides.set(item.path,{value:order,previous:fm.sort_order});fm.sort_order=order;recordWorkStatus(fm,'on_going');
         updatedWork = { ...fm };
         return `---${newline}${stringifyYaml(fm).trimEnd().replace(/\r?\n/g,newline)}${newline}---${newline}${body}`;
@@ -469,7 +463,7 @@ export class DaylightStore {
       if (Object.hasOwn(patch,'parent_task') && !equal(patch.parent_task,snapshot.properties.parent_task)) await this.validateParentChain(patch.parent_task,snapshot.path);
       const cachedFm=this.app.metadataCache.getFileCache(file)?.frontmatter;
       const cachedSessions=parseWorkSessions(cachedFm?.task_sessions,cachedFm?.task_start,cachedFm?.task_end);
-      const previousWorkKey=this.workKey(cachedSessions,dateTime(cachedFm?.task_start)??cachedSessions[0]?.start??null,dateTime(cachedFm?.task_end)??(cachedSessions.length?cachedSessions[cachedSessions.length-1].end:null));
+      const previousWorkKey=this.workKey(cachedSessions);
       const before=await this.app.vault.read(file),preview=mergeTaskProperties(before,snapshot,patch,yaml);
       const currentTitle=titleFor(file.basename,'task');
       const targetTitle=validatedTitle??currentTitle;
@@ -485,7 +479,7 @@ export class DaylightStore {
           previous=latest;
           const merged=mergeTaskProperties(latest,snapshot,patch,yaml);
           updated=merged.content;
-          if(merged.changed.some(k=>['task_sessions','task_start','task_end','status'].includes(k)))updatedWork=merged.properties;
+          if(merged.changed.some(k=>['task_sessions','status'].includes(k)))updatedWork=merged.properties;
           return updated;
         });
         wroteContent=true;

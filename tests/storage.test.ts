@@ -11,7 +11,7 @@ class TFolder {constructor(public path:string){} }
 const compiled=build({entryPoints:[path.resolve('src/storage.ts'),path.resolve('src/store.ts')],outdir:'unused',bundle:true,write:false,format:'cjs',platform:'node',loader:{'.md':'text'},external:['./i18n','obsidian']});
 async function fixture(){
   const files=new Map<string,TFile|TFolder>(),renames:string[][]=[];
-  const app={metadataCache:{on:()=>({})},vault:{on:()=>({}),getAbstractFileByPath:(p:string)=>files.get(p),createFolder:async(p:string)=>{if(files.has(p))throw new Error('exists');const f=new TFolder(p);files.set(p,f);return f;},create:async(p:string,c:string)=>{if(files.has(p))throw new Error('exists');const f=new TFile(p,c);files.set(p,f);return f;}},fileManager:{renameFile:async(f:TFolder,next:string)=>{if(files.has(next))throw new Error('exists');const old=f.path;renames.push([old,next]);for(const [key,value]of [...files])if(key===old||key.startsWith(old+'/')){files.delete(key);value.path=next+key.slice(old.length);files.set(value.path,value);}}}};
+  const app={metadataCache:{on:()=>({})},vault:{on:()=>({}),cachedRead:async(f:TFile)=>f.content,process:async(f:TFile,edit:(s:string)=>string)=>{f.content=edit(f.content);},getAbstractFileByPath:(p:string)=>files.get(p),createFolder:async(p:string)=>{if(files.has(p))throw new Error('exists');const f=new TFolder(p);files.set(p,f);return f;},create:async(p:string,c:string)=>{if(files.has(p))throw new Error('exists');const f=new TFile(p,c);files.set(p,f);return f;}},fileManager:{renameFile:async(f:TFolder,next:string)=>{if(files.has(next))throw new Error('exists');const old=f.path;renames.push([old,next]);for(const [key,value]of [...files])if(key===old||key.startsWith(old+'/')){files.delete(key);value.path=next+key.slice(old.length);files.set(value.path,value);}}}};
   const require=createRequire(path.join(process.cwd(),'package.json'));
   const modules=(await compiled).outputFiles.map(output=>{const module={exports:{} as any};vm.runInNewContext(output.text,{module,exports:module.exports,window:{setTimeout,clearTimeout},require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{TFile,TFolder}:require(id),console,Intl,Date});return module.exports;});
   return {files,renames,app,storage:new modules[0].DaylightStorage(app),Storage:modules[0].DaylightStorage,Store:modules[1].DaylightStore,normalize:modules[0].storageRoot};
@@ -20,13 +20,31 @@ test('first install creates all folders and complete bundled templates without o
   const {storage,files}=await fixture();await storage.ensure();
   for(const folder of ['Daylight','Daylight/Tasks','Daylight/Events','Daylight/Projects','Daylight/Templates'])assert.ok(files.get(folder)instanceof TFolder);
   for(const name of ['Task','Event','Project'])assert.ok(files.get(`Daylight/Templates/${name}.md`)instanceof TFile);
-  assert.ok((files.get('Daylight/Templates/Task.md')as TFile).content.includes('task_start:'));
+  const task=(files.get('Daylight/Templates/Task.md')as TFile).content;
+  assert.match(task,/task_sessions:\ncompleted at:/);
+  assert.doesNotMatch(task,/task_start:|task_end:/);
+  assert.match(task,/target_date:\ndue:\nschedule_start:\nschedule_end:/);
   for (const name of ['Task','Event','Project']) {
     const content=(files.get(`Daylight/Templates/${name}.md`) as TFile).content;
     assert.equal(content.split('<% "---" %>')[2].trim(), '', name);
   }
   const template=files.get('Daylight/Templates/Task.md')as TFile;template.content='custom template';await storage.ensure();assert.equal(template.content,'custom template');
 });
+test('only unmodified legacy task templates are upgraded',async()=>{
+  const {storage,files}=await fixture();
+  await storage.ensure();
+  const template=files.get('Daylight/Templates/Task.md') as TFile;
+  const current=template.content;
+  const old=current.replace('task_sessions:\ncompleted at:\n','').replace('status: todo\n','status: todo\ncompleted at:\n')
+    .replace('schedule_end:\n','schedule_end:\ntask_start:\ntask_end:\ntask_sessions:\n');
+  template.content=old+'Custom body';
+  await storage.ensure();
+  assert.equal(template.content,old+'Custom body');
+  template.content=old;
+  await storage.ensure();
+  assert.equal(template.content,current);
+});
+
 test('installation is idempotent under concurrent creation and rejects file-folder collisions',async()=>{
   const {storage,files,app,Storage}=await fixture();await Promise.all([storage.ensure(),storage.ensure()]);assert.equal(files.size,8);
   files.set('Other',new TFile('Other'));await assert.rejects(()=>new Storage(app,'Other').ensure(),/同名/);

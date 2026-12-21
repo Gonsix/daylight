@@ -2,7 +2,7 @@ import { parseYaml, stringifyYaml, TFile } from 'obsidian';
 import { eventDocument } from '../event';
 import { taskDocument } from '../task';
 import { dayKey, titleFor } from '../model';
-import { recordWorkStatus } from '../execution';
+import { migrateWorkFields, recordWorkStatus } from '../execution';
 import type { DaylightStore } from '../store';
 import { Conflict, type Fields, type Kind, type Schedule, safeName } from './properties';
 import type { Notes, Note } from './sync';
@@ -84,6 +84,7 @@ export class VaultNotes implements Notes {
     const fm = {...note.fm};
     let title = note.title;
     if (note.kind === 'event') delete fm.status;
+    else migrateWorkFields(fm);
     if (edit.event) {
       title = safeName(edit.event.title);
       Object.assign(fm,fields(edit.event));

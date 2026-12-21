@@ -9,6 +9,18 @@ import projectTemplate from '../templates/Project.md';
 export const DEFAULT_ROOT = 'Daylight';
 const FOLDERS: Record<Kind,string> = { task:'Tasks', event:'Events', project:'Projects' };
 const TEMPLATES = { Task:taskTemplate, Event:eventTemplate, Project:projectTemplate };
+// Match only the unmodified templates shipped before session-only storage.
+const oldTaskTemplate = [
+  '<% "---" %>', 'created at : <% tp.file.creation_date("YYYY-MM-DD") %>', 'last updated:',
+  'tags:', '- task', 'daylight_id:', 'status: todo', 'completed at:', 'target_date:', 'due:',
+  'schedule_start:', 'schedule_end:', 'task_start:', 'task_end:', 'task_sessions:', 'project:',
+  'parent_task:', '<% "---" %>',
+].join('\n');
+function isOldTaskTemplate(content:string) {
+  const text = content.replace(/\r\n/g,'\n').trimEnd();
+  return text === oldTaskTemplate || text === oldTaskTemplate.replace('daylight_id:\n','');
+}
+
 export function storageRoot(value: string): string {
   const path=value.trim().replace(/\\/g,'/').replace(/\/+/g,'/').replace(/^\/|\/$/g,'');
   if (!path || /[:*?"<>|]/.test(path) || hasControlCharacters(path) || path.split('/').some(p=>p.startsWith('.') || !p)) throw new Error(t("Vault内のフォルダを指定してください（例: Daylight / etc/Daylight）。"));
@@ -46,7 +58,13 @@ export class DaylightStorage {
     for(const path of [this.root,...Object.values(FOLDERS).map(f=>`${this.root}/${f}`),`${this.root}/Templates`])await ensureFolder(this.app,path);
     for(const [name,content] of Object.entries(TEMPLATES)) {
       const path=`${this.root}/Templates/${name}.md`,file=this.app.vault.getAbstractFileByPath(path);
-      if(file) {if(!(file instanceof TFile))throw new Error(t("{0} に同名のフォルダがあります。", path));continue;}
+      if(file) {
+        if(!(file instanceof TFile))throw new Error(t("{0} に同名のフォルダがあります。", path));
+        if(name === 'Task' && isOldTaskTemplate(await this.app.vault.cachedRead(file))) {
+          await this.app.vault.process(file, latest => isOldTaskTemplate(latest) ? content : latest);
+        }
+        continue;
+      }
       try {await this.app.vault.create(path,content);}
       catch(error) {if(!(this.app.vault.getAbstractFileByPath(path) instanceof TFile))throw error;}
     }

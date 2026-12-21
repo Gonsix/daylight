@@ -89,7 +89,7 @@ test('kanban exposes play/stop and only completed work has an HH:mm duration',as
   const module={exports:{} as any},require=createRequire(path.join(process.cwd(),'package.json'));
   vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{Notice:class{}}:uiRequire(id,require),console,Intl,Date});
   const base:Item={path:'notes/T.md',title:'開始前',kind:'task',status:'todo',targetDate:'',start:null,end:null,due:null,projectPath:null,projectLabel:'研究',archived:false};
-  const items=[base,{...base,path:'notes/R.md',title:'実行中',status:'on_going',taskStart:dateTime('2026-11-09T09:00:00'),taskEnd:null}, {...base,path:'notes/D.md',title:'作業済み',status:'done',taskStart:dateTime('2026-11-09T09:00:00'),taskEnd:dateTime('2026-11-09T10:25:59')}];
+  const items=[base,{...base,path:'notes/R.md',title:'実行中',status:'on_going',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:null}]}, {...base,path:'notes/D.md',title:'作業済み',status:'done',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:dateTime('2026-11-09T10:25:59')}]}];
   const html=renderToStaticMarkup(React.createElement(module.exports.Kanban,{items,store:{},onSelect:()=>{}}));
   assert.ok(html.includes('開始前の作業を開始'));assert.ok(html.includes('実行中の作業を終了'));assert.ok(!html.includes('作業済みの作業を開始'));
   assert.ok(!html.includes('予定 2026-'));
@@ -100,8 +100,8 @@ test('kanban exposes play/stop and only completed work has an HH:mm duration',as
   assert.equal((html.match(/作業時間/g)||[]).length,1);assert.ok(html.includes('作業時間 01:25'));assert.ok(!html.includes('経過時間'));
   assert.ok(html.includes('実行中の作業を一時停止'));
 
-  const paused:Item={...base,path:'notes/P.md',title:'中断中',status:'on_going',taskStart:dateTime('2026-11-09T09:00:00'),taskEnd:dateTime('2026-11-09T09:30:00'),taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:dateTime('2026-11-09T09:30:00')!}]};
-  const multi:Item={...base,path:'notes/M.md',title:'複数回',status:'done',taskStart:dateTime('2026-11-09T09:00:00'),taskEnd:dateTime('2026-11-09T14:25:00'),taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:dateTime('2026-11-09T09:30:00')!},{start:dateTime('2026-11-09T13:30:00')!,end:dateTime('2026-11-09T14:25:00')!}]};
+  const paused:Item={...base,path:'notes/P.md',title:'中断中',status:'on_going',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:dateTime('2026-11-09T09:30:00')!}]};
+  const multi:Item={...base,path:'notes/M.md',title:'複数回',status:'done',taskSessions:[{start:dateTime('2026-11-09T09:00:00')!,end:dateTime('2026-11-09T09:30:00')!},{start:dateTime('2026-11-09T13:30:00')!,end:dateTime('2026-11-09T14:25:00')!}]};
   const multiHtml=renderToStaticMarkup(React.createElement(module.exports.Kanban,{items:[paused,multi],store:{},onSelect:()=>{}}));
   assert.ok(multiHtml.includes('中断中の作業を再開'));
   assert.ok(multiHtml.includes('中断中の作業を終了'));
@@ -182,16 +182,19 @@ test('TaskProperties places project directly under status and renders structured
   const multiHtml = renderToStaticMarkup(React.createElement(module.exports.TaskProperties,{
     item, store, revision:1, onSaved:()=>{},
     initialSnapshot:{path:item.path,types:{},properties:{
-      tags:['task'], status:'on_going', project:'[[notes/P]]',
+      tags:['task'], status:'on_going', project:'[[notes/P]]', sort_order:42, daylight_id:'hidden-id', priority:3,
       task_sessions:['2026-11-09T09:00:00..2026-11-09T09:30:00','2026-11-09T13:30:00..'],
     }},
   }));
+  assert.doesNotMatch(multiHtml, /sort_order|daylight_id|hidden-id/);
+  assert.match(multiHtml, /aria-label="priority"/);
   const titleIdx = multiHtml.indexOf('aria-label="タイトル"');
   const statusIdx = multiHtml.indexOf('aria-label="状態"');
   const projectIdx = multiHtml.indexOf('aria-label="プロジェクト"');
+  assert.doesNotMatch(multiHtml, /aria-label="作業(?:開始|終了)"/);
   const completedIdx = multiHtml.indexOf('aria-label="完了日時"');
   const targetDateIdx = multiHtml.indexOf('aria-label="予定日"');
-  assert.ok(titleIdx >= 0 && titleIdx < statusIdx && projectIdx > statusIdx && projectIdx < completedIdx && completedIdx < targetDateIdx);
+  assert.ok(titleIdx >= 0 && titleIdx < statusIdx && projectIdx > statusIdx && projectIdx < targetDateIdx && targetDateIdx < completedIdx);
   assert.ok(multiHtml.includes('aria-label="タイトル"'));
   assert.ok(multiHtml.includes('value="タスク"'));
   assert.ok(multiHtml.includes('maxlength="120"'));
@@ -1067,6 +1070,9 @@ test('Command+Enter saves open detail sidebar sequentially across properties and
   await flush();
   assert.ok(saveDetailRef.current);
   assert.equal(doc.activeElement?.localName, 'h2');
+
+  const detail = container.querySelector('.daylight-detail')!;
+  assert.match(detail.textContent, /プロパティ[\s\S]*プロジェクト[\s\S]*メモ[\s\S]*完了日時/);
 
   // Edit title only (without focusing inside the form), then save via Command+Enter handler.
   const titleInput = container.querySelector('[aria-label="タイトル"]')!;

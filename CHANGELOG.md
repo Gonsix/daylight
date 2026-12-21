@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.2
+
+- Selecting a project filters tasks and highlights matching events. All events remain visible, including all-day events, and use the theme’s in-progress color.
+- Task notes now appear directly below the project selector. The task editor hides the internal sort order and Daylight ID.
+- Daylight stores work history in `task_sessions` and completion time in `completed at`. Saving task properties or work records converts legacy start and end times to sessions. Scheduled times, target dates and due dates stay unchanged.
+- Daylight updates unmodified task templates and preserves custom templates.
+
 ## 0.6.1
 
 - Events no longer have a status or appear in the unfinished task list. Task and project statuses stay the same.

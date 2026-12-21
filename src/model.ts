@@ -15,7 +15,6 @@ export interface Item {
   projectPath: string | null; projectLabel: string; archived: boolean;
   parentTaskPath?: string | null; parentTaskLabel?: string;
   completedAt?: number | null;
-  taskStart?: number | null; taskEnd?: number | null;
   taskSessions?: WorkSession[];
   reminderMinutes?: number[];
   allDay?: boolean;
@@ -113,8 +112,7 @@ export function parseWorkSessions(rawSessions: unknown, rawStart: unknown, rawEn
   return [{ start, end: end !== null && end >= start ? end : null }];
 }
 export function itemSessions(item: Item): WorkSession[] {
-  if (item.taskSessions) return item.taskSessions;
-  return item.taskStart != null ? [{ start: item.taskStart, end: item.taskEnd ?? null }] : [];
+  return item.taskSessions ?? [];
 }
 export function formatDuration(minutes: number): string {
   const whole = Math.max(0, Math.floor(minutes));

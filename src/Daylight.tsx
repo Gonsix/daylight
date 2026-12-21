@@ -190,13 +190,20 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, rev
     return () => { if (saveRef.current === run) saveRef.current = null; };
   }, [saveRef]);
   const handleDeleted = onDeleted ?? onClose;
+  const memoSection = <section className="daylight-detail-memo">
+    <h3>{t("メモ")}</h3>
+    {notes && <div className="daylight-notes">{notes}</div>}
+      <textarea value={draft} onChange={e => onDraft(e.currentTarget.value)} aria-label={t("メモを追記")} placeholder={t("メモを追記…")} rows={4} />
+      {error && <p className="daylight-error" role="alert">{error}</p>}
+      <div className="daylight-detail-save-actions">{item.kind === 'project' && <button type="button" className="daylight-detail-delete" disabled={busy} onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}<button className="daylight-save" type="button" onClick={() => void saveMemo(item.path, draft)} aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy || !draft.trim()}>{busy ? t("保存中…") : t("追加")}</button></div>
+  </section>;
   return <aside className="daylight-detail" role="dialog" aria-label={item.title}>
     <div className="daylight-detail-actions"><span>{item.kind === 'task' ? t("タスク") : item.kind === 'event' ? t("予定") : t("プロジェクト")}</span>
       <button className="daylight-icon-button" aria-label={t("ノートを開く")} onClick={() => void store.open(item.path).catch(e => new Notice(errorMessage(e)))}><Icon name="open" /></button>
       <button className="daylight-icon-button" aria-label={t("詳細を閉じる")} onClick={onClose}><Icon name="close" /></button>
     </div>
     <h2 tabIndex={-1} ref={heading}>{item.title}</h2>
-    {item.kind==='task'?<TaskProperties item={item} store={store} revision={revision} onSaved={onRetarget} saveRef={taskSaveRef} actions={<button type="button" className="daylight-detail-delete" onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}/>:<>
+    {item.kind !== 'task' && <>
     {item.kind !== 'event' && <StatusSelect item={item} store={store} />}
     <dl className="daylight-detail-meta">
       {item.projectLabel && <><dt>{t("プロジェクト")}</dt><dd>{item.projectLabel}</dd></>}
@@ -208,14 +215,9 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, rev
         </>}
       {item.due !== null && <><dt>{t("締切")}</dt><dd>{dayKey(item.due)} {timeLabel(item.due)}</dd></>}
     </dl>
+    {memoSection}
     </>}
-    <h3>{t("メモ")}</h3>
-    {notes && <div className="daylight-notes">{notes}</div>}
-    <form onSubmit={e => { e.preventDefault(); void saveMemo(item.path, draft); }}>
-      <textarea value={draft} onChange={e => onDraft(e.currentTarget.value)} aria-label={t("メモを追記")} placeholder={t("メモを追記…")} rows={4} />
-      {error && <p className="daylight-error" role="alert">{error}</p>}
-      <div className="daylight-detail-save-actions">{item.kind === 'project' && <button type="button" className="daylight-detail-delete" disabled={busy} onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}<button className="daylight-save" type="submit" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy || !draft.trim()}>{busy ? t("保存中…") : t("追加")}</button></div>
-    </form>
+    {item.kind === 'task' && <TaskProperties memoSection={memoSection} item={item} store={store} revision={revision} onSaved={onRetarget} saveRef={taskSaveRef} actions={<button type="button" className="daylight-detail-delete" onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}/>}
   </aside>;
 }
 

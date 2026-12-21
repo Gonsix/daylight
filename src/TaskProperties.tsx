@@ -4,14 +4,16 @@ import React, { useEffect, useRef, useState } from 'preact/compat';
 import { parseYaml, stringifyYaml } from 'obsidian';
 import { DaylightStore } from './store';
 import { dateTime, dateValue, formatDuration, isStatus, Item, STATUS } from './model';
-import { localDateTime, PROPERTY_LABELS, PropertyChanges, propertyType, serializeSessionDrafts, SessionDraft, sessionDraftDuration, sessionDraftsFromProperties, TASK_FIELDS, TaskSnapshot } from './task';
+import { legacyWorkFields, localDateTime, PROPERTY_LABELS, PropertyChanges, propertyType, serializeSessionDrafts, SessionDraft, sessionDraftDuration, sessionDraftsFromProperties, TASK_FIELDS, TaskSnapshot } from './task';
 import { submitOnCommandEnter } from './shortcuts';
 import { validateTitle } from './create';
 
 type SessionRow = SessionDraft & { id: number };
 export type TaskSaveRef = { current: (() => Promise<string | null>) | null };
 
-export function TaskProperties({ item, store, revision, onSaved, actions, initialSnapshot, saveRef }: { item:Item; store:DaylightStore; revision:number; onSaved:(path:string)=>void; actions?:React.ReactNode; initialSnapshot?:TaskSnapshot; saveRef?:TaskSaveRef }) {
+const internalFields = new Set(['sort_order', 'daylight_id', ...legacyWorkFields]);
+
+export function TaskProperties({ item, store, revision, onSaved, actions, memoSection, initialSnapshot, saveRef }: { item:Item; store:DaylightStore; revision:number; onSaved:(path:string)=>void; actions?:React.ReactNode; memoSection?:React.ReactNode; initialSnapshot?:TaskSnapshot; saveRef?:TaskSaveRef }) {
   useLanguage();
   const nextRowId=useRef(1);
   const buildRows=(data:TaskSnapshot|null):SessionRow[]=>data?sessionDraftsFromProperties(data.properties).map(s=>({...s,id:nextRowId.current++})):[];
@@ -43,38 +45,18 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
   const mutateSessions=(updater:(rows:SessionRow[])=>SessionRow[])=>{
     dirty.current=true;
     setError('');
-    setSessionRows(prev=>{
-      let base=prev;
-      if(!sessionsDirty&&(Object.hasOwn(changes,'task_start')||Object.hasOwn(changes,'task_end'))) {
-        base=prev.map(r=>({...r}));
-        const hasStart=Object.hasOwn(changes,'task_start'),hasEnd=Object.hasOwn(changes,'task_end');
-        const nextStart=hasStart?valueText(changes.task_start):'',nextEnd=hasEnd?valueText(changes.task_end):'';
-        if(!base.length&&(nextStart||nextEnd))base.push({id:nextRowId.current++,start:nextStart,end:nextEnd});
-        else if(base.length) {
-          if(hasStart)base[0].start=nextStart;
-          if(hasEnd)base[base.length-1].end=nextEnd;
-        }
-      }
-      return updater(base);
-    });
+    setSessionRows(updater);
     setSessionsDirty(true);
-    setChanges(prev=>{
-      if(!Object.hasOwn(prev,'task_start')&&!Object.hasOwn(prev,'task_end'))return prev;
-      const next={...prev};delete next.task_start;delete next.task_end;return next;
-    });
   };
   if(!snapshot)return <div className="daylight-task-properties"><p className={error?'daylight-error':'daylight-property-loading'}>{error||t("読み込み中…")}</p></div>;
   const keys=Array.from(new Set([...TASK_FIELDS,...Object.keys(snapshot.properties),...Object.keys(changes)]));
+  const extraKeys=keys.filter(key=>!TASK_FIELDS.includes(key) && !internalFields.has(key));
   const originalTitle=snapshot.title??item.title;
   const titleChanged=title.trim()!==originalTitle;
   const hasChanges=Boolean(Object.keys(changes).length||sessionsDirty||titleChanged);
   const value=(key:string)=>Object.hasOwn(changes,key)?changes[key]:snapshot.properties[key]??null;
   const type=(key:string)=>propertyType(key,snapshot.properties[key],types[key]||snapshot.types[key]);
   const links=store.items();
-  const orderedRows=(()=>{
-    const parsed=sessionRows.map((row,idx)=>({row,idx,time:dateTime(row.start.trim())}));
-    return parsed.every(p=>p.time!==null)?[...parsed].sort((a,b)=>a.time!-b.time!||a.idx-b.idx).map(p=>p.row):sessionRows;
-  })();
   const field=(key:string)=>{
     const current=value(key),kind=type(key),label=PROPERTY_LABELS[key]||key;
     const text=valueText(current);
@@ -125,22 +107,8 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
     else if(kind==='list')control=<textarea rows={2} aria-label={label} placeholder={t("1行に1項目")} value={typeof current==='string'?current:Array.isArray(current)?current.join('\n'):''} onChange={e=>change(key,e.currentTarget.value)} />;
     else if(kind==='yaml')control=<textarea className="daylight-property-yaml" rows={4} aria-label={label} value={typeof current==='string'?current:stringifyYaml(current??{}).trimEnd()} onChange={e=>change(key,e.currentTarget.value)} />;
     else if(kind==='datetime') {
-      if(sessionsDirty&&key==='task_start') {
-        const local=orderedRows[0]?.start??'';
-        control=<input type="datetime-local" step={local.length>16?1:60} aria-label={label} value={local} onChange={e=>{
-          const v=e.currentTarget.value,firstId=orderedRows[0]?.id;
-          mutateSessions(rows=>firstId!==undefined?rows.map(r=>r.id===firstId?{...r,start:v}:r):v?[...rows,{id:nextRowId.current++,start:v,end:''}]:rows);
-        }} />;
-      } else if(sessionsDirty&&key==='task_end') {
-        const local=orderedRows.at(-1)?.end??'';
-        control=<input type="datetime-local" step={local.length>16?1:60} aria-label={label} value={local} onChange={e=>{
-          const v=e.currentTarget.value,lastId=orderedRows.at(-1)?.id;
-          mutateSessions(rows=>lastId!==undefined?rows.map(r=>r.id===lastId?{...r,end:v}:r):v?[...rows,{id:nextRowId.current++,start:'',end:v}]:rows);
-        }} />;
-      } else {
-        const local=localDateTime(current);
-        control=<input type="datetime-local" step={local.length>16?1:60} aria-label={label} value={local} onChange={e=>change(key,e.currentTarget.value||null)} />;
-      }
+      const local=localDateTime(current);
+      control=<input type="datetime-local" step={local.length>16?1:60} aria-label={label} value={local} onChange={e=>change(key,e.currentTarget.value||null)} />;
     } else if(kind==='date')control=<input type="date" aria-label={label} value={dateValue(current)} onChange={e=>change(key,e.currentTarget.value||null)} />;
     else if(kind==='number')control=<input type="number" step="any" aria-label={label} value={text} onChange={e=>change(key,e.currentTarget.value)} />;
     else control=<input type="text" aria-label={label} value={text} onChange={e=>change(key,e.currentTarget.value)} />;
@@ -151,18 +119,8 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
     if(!hasChanges)return item.path;
     if(formRef.current&&typeof formRef.current.reportValidity==='function'&&!formRef.current.reportValidity())return null;
     const patch:PropertyChanges={...changes};
-    if(sessionsDirty) {
-      delete patch.task_start;
-      delete patch.task_end;
-      if(!sessionRows.length) {
-        patch.task_sessions=null;
-        patch.task_start=null;
-        patch.task_end=null;
-      } else {
-        patch.task_sessions=serializeSessionDrafts(sessionRows);
-      }
-    }
     try {
+      if(sessionsDirty)patch.task_sessions=sessionRows.length ? serializeSessionDrafts(sessionRows) : null;
       if(titleChanged)validateTitle(title);
       for(const key of Object.keys(patch)) {
         const kind=type(key),raw=patch[key];
@@ -192,12 +150,12 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
         <input type="text" maxLength={120} aria-label={t("タイトル")} placeholder={t("タスクのタイトル")} value={title}
           onChange={e=>{dirty.current=true;setTitle(e.currentTarget.value);setError('');}} />
       </label>
-      {TASK_FIELDS.map(field)}
-      <div className="daylight-extra-properties">{keys.filter(k=>k !== 'daylight_id' && !TASK_FIELDS.includes(k)).map(field)}</div>
+      {TASK_FIELDS.map(key => key === 'project' ? <React.Fragment key={key}>{field(key)}{memoSection}</React.Fragment> : field(key))}
+      {extraKeys.length > 0 && <div className="daylight-extra-properties">{extraKeys.map(field)}</div>}
       {adding?<div className="daylight-new-property">
         <input autoFocus aria-label={t("新しいプロパティ名")} placeholder={t("プロパティ名")} value={name} onChange={e=>setName(e.currentTarget.value)} />
         <select aria-label={t("新しいプロパティの種類")} value={newType} onChange={e=>setNewType(e.currentTarget.value)}>{[['text',t("テキスト")],['number',t("数値")],['boolean',t("チェック")],['date',t("日付")],['datetime',t("日時")],['list',t("リスト")],['yaml',t("構造化データ")]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
-        <button type="button" onClick={()=>{const key=name.trim();if(!key||keys.includes(key)||/[\r\n\0]/.test(key)){setError(t("重複しないプロパティ名を入力してください。"));return;}setTypes(prev=>({...prev,[key]:newType==='boolean'?'checkbox':newType}));change(key,newType==='yaml'?{}:newType==='list'?[]:null);setAdding(false);setName('');}}>{t("追加")}</button>
+        <button type="button" onClick={()=>{const key=name.trim();if(!key||internalFields.has(key)||keys.includes(key)||/[\r\n\0]/.test(key)){setError(t("重複しないプロパティ名を入力してください。"));return;}setTypes(prev=>({...prev,[key]:newType==='boolean'?'checkbox':newType}));change(key,newType==='yaml'?{}:newType==='list'?[]:null);setAdding(false);setName('');}}>{t("追加")}</button>
         <button type="button" onClick={()=>setAdding(false)}>×</button>
       </div>:<button type="button" className="daylight-add-property" onClick={()=>setAdding(true)}>{t("＋ プロパティ")}</button>}
       {error&&<p className="daylight-error" role="alert">{error}</p>}

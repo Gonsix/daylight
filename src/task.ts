@@ -1,16 +1,17 @@
 import { isRecord, stringList } from './value';
 import { t } from './i18n';
 import { dateTime, dayKey, formatDuration, isStatus, localTimestamp, parseWorkSessions, timeLabel, validDay, WorkSession } from './model';
-import { recordWorkStatus, serializeWorkSessions, syncWorkFields } from './execution';
+import { migrateWorkFields, recordWorkStatus, syncWorkFields } from './execution';
 import { YamlAdapter } from './event';
 
 export interface TaskSnapshot { path: string; title?: string; properties: Record<string, unknown>; types: Record<string,string>; }
 export type PropertyChanges = Record<string, unknown>;
-export const TASK_FIELDS = ['status','project','completed at','target_date','schedule_start','schedule_end','task_start','task_end','task_sessions','due','parent_task'];
+export const TASK_FIELDS = ['status','project','target_date','schedule_start','schedule_end','due','parent_task','task_sessions','completed at'];
+export const legacyWorkFields = ['task_start','task_end'];
 export const PROPERTY_LABELS: Record<string,string> = {
   get status() { return t("状態"); },get target_date() { return t("予定日"); },get schedule_start() { return t("開始"); },get schedule_end() { return t("終了"); },get due() { return t("締切"); },get project() { return t("プロジェクト"); },get parent_task() { return t("親タスク"); },
   get tags() { return t("タグ"); },get aliases() { return t("別名"); },get 'created at'() { return t("作成日"); },get 'last updated'() { return t("更新日時"); },
-  get 'completed at'() { return t("完了日時"); }, get task_start() { return t("作業開始"); }, get task_end() { return t("作業終了"); }, get task_sessions() { return t("作業セッション"); },
+  get 'completed at'() { return t("完了日時"); }, get task_sessions() { return t("作業セッション"); },
 };
 export function taskDocument(content: string, yaml: YamlAdapter) {
   const match=content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
@@ -63,7 +64,7 @@ export function propertyType(key:string,value:unknown,declared=''):string {
   if(typeof value==='boolean')return 'boolean';
   if(typeof value==='number')return 'number';
   let type=declared;
-  if(['schedule_start','schedule_end','task_start','task_end','due','last updated','completed at'].includes(key))type='datetime';
+  if(['schedule_start','schedule_end','due','last updated','completed at'].includes(key))type='datetime';
   if(key==='target_date')type='date';
   if(key==='created at')type=typeof value==='string'&&value.includes('T')?'datetime':'date';
   if(['tags','aliases','task_sessions'].includes(key)||['tags','aliases','multitext'].includes(type))return 'list';
@@ -77,15 +78,17 @@ export function propertyType(key:string,value:unknown,declared=''):string {
 export function mergeTaskProperties(content:string,snapshot:TaskSnapshot,changes:PropertyChanges,yaml:YamlAdapter):{content:string;properties:Record<string,unknown>;changed:string[]} {
   const {fm,body,newline}=taskDocument(content,yaml);
   const equal=(a:unknown,b:unknown)=>yaml.stringify({value:a})===yaml.stringify({value:b});
-  const keys=Object.keys(changes).filter(k=>!equal(changes[k],snapshot.properties[k]));
+  const keys=Object.keys(changes).filter(k=>!legacyWorkFields.includes(k) &&
+    (!equal(changes[k],snapshot.properties[k]) ||
+      (k==='task_sessions' && !!snapshot.properties.task_start)));
   for(const key of keys) {
     if(!key.trim()||/[\r\n\0]/.test(key))throw new Error(t("プロパティ名を確認してください。"));
     if(!equal(fm[key],snapshot.properties[key]))throw new Error(t("{0}が更新されています。再読み込みしてください。", PROPERTY_LABELS[key]||key));
   }
   if (keys.includes('task_sessions')) {
-    for (const coupled of ['task_start', 'task_end']) {
-      if (!keys.includes(coupled) && !equal(fm[coupled], snapshot.properties[coupled])) {
-        throw new Error(t("{0}が更新されています。再読み込みしてください。", PROPERTY_LABELS[coupled] || coupled));
+    for (const coupled of legacyWorkFields) {
+      if (!equal(fm[coupled], snapshot.properties[coupled])) {
+        throw new Error(t("{0}が更新されています。再読み込みしてください。", PROPERTY_LABELS.task_sessions));
       }
     }
   }
@@ -96,7 +99,7 @@ export function mergeTaskProperties(content:string,snapshot:TaskSnapshot,changes
     if(next.target_date===null||next.target_date==='')next.target_date=null;
     else if(typeof next.target_date!=='string'||!validDay(next.target_date))throw new Error(t("予定日を確認してください。"));
   }
-  for(const key of ['schedule_start','schedule_end','task_start','task_end','due','completed at'])if(keys.includes(key)) {
+  for(const key of ['schedule_start','schedule_end','due','completed at'])if(keys.includes(key)) {
     if(next[key]===null||next[key]==='')next[key]=null;
     else {
       const time=dateTime(next[key]);if(time===null)throw new Error(t("{0}は日付と時刻を指定してください。", PROPERTY_LABELS[key]));
@@ -111,9 +114,7 @@ export function mergeTaskProperties(content:string,snapshot:TaskSnapshot,changes
   if (keys.includes('task_sessions')) {
     const raw = next.task_sessions;
     if (raw === null || raw === undefined || (Array.isArray(raw) && raw.length === 0)) {
-      next.task_sessions = null;
-      if (!keys.includes('task_start')) next.task_start = null;
-      if (!keys.includes('task_end')) next.task_end = null;
+      syncWorkFields(next, []);
     } else {
       if (!Array.isArray(raw)) throw new Error(t("作業セッションはリスト形式で入力してください。"));
       const parsed: WorkSession[] = [];
@@ -131,31 +132,10 @@ export function mergeTaskProperties(content:string,snapshot:TaskSnapshot,changes
         parsed.push({ start, end });
       }
       if (parsed.slice(0, -1).some(s => s.end === null)) throw new Error(t("途中の作業セッションには終了日時が必要です。"));
-      next.task_sessions = serializeWorkSessions(parsed);
-      if (!keys.includes('task_start')) next.task_start = localTimestamp(parsed[0].start);
-      if (!keys.includes('task_end')) {
-        const last = parsed[parsed.length - 1];
-        next.task_end = last.end != null ? localTimestamp(last.end) : null;
-      }
+      syncWorkFields(next, parsed);
     }
-  } else if (keys.some(k => ['task_start','task_end'].includes(k))) {
-    const start=dateTime(next.task_start),end=dateTime(next.task_end);
-    if(end!==null&&(start===null||end<start))throw new Error(t("作業終了は作業開始以降の日時にしてください。"));
-    if (start === null && end === null) {
-      if (Object.hasOwn(next, 'task_sessions')) next.task_sessions = null;
-    } else if (start !== null) {
-      const existing = parseWorkSessions(next.task_sessions, fm.task_start, fm.task_end);
-      if (existing.length <= 1) {
-        if (Object.hasOwn(next, 'task_sessions') || existing.length === 1) syncWorkFields(next, [{ start, end }]);
-      } else {
-        existing[0].start = start;
-        if (existing[0].end !== null && existing[0].end < start) throw new Error(t("作業終了は作業開始以降の日時にしてください。"));
-        const last = existing[existing.length - 1];
-        last.end = end;
-        if (end !== null && end < last.start) throw new Error(t("作業終了は作業開始以降の日時にしてください。"));
-        syncWorkFields(next, existing);
-      }
-    }
+  } else {
+    migrateWorkFields(next);
   }
   if(keys.includes('status'))recordWorkStatus(next,fm.status);
   const header=yaml.stringify(next).trimEnd().replace(/\r?\n/g,newline);

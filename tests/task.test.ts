@@ -42,18 +42,13 @@ test('property controls reflect both registered types and the actual value witho
   assert.equal(propertyType('due',null),'datetime');assert.equal(propertyType('target_date','TBD'),'text');
 });
 
-test('actual work timestamps use datetime controls and reject reversed or missing starts',()=>{
-  assert.equal(propertyType('task_start',null),'datetime');assert.equal(propertyType('task_end',null),'datetime');
+test('work fields are stored only as validated sessions',()=>{
   assert.equal(propertyType('task_sessions',null),'list');
-  const valid=mergeTaskProperties(content(),snapshot,{task_start:'2026-11-09T09:00',task_end:'2026-11-09T10:25'},yaml);
-  assert.equal(valid.properties.task_start,'2026-11-09T09:00:00');assert.equal(valid.properties.task_end,'2026-11-09T10:25:00');
-  assert.equal(valid.properties.schedule_start,null);
-  assert.throws(()=>mergeTaskProperties(content(),snapshot,{task_end:'2026-11-09T10:00'},yaml),/作業開始/);
-  assert.throws(()=>mergeTaskProperties(content(),snapshot,{task_start:'2026-11-09T11:00',task_end:'2026-11-09T10:00'},yaml),/作業開始/);
+  assert.ok(!TASK_FIELDS.includes('task_start') && !TASK_FIELDS.includes('task_end'));
   const sessions=mergeTaskProperties(content(),snapshot,{task_sessions:['2026-11-09T09:00..2026-11-09T09:30','2026-11-09T13:30..']},yaml);
   assert.deepEqual(sessions.properties.task_sessions,['2026-11-09T09:00:00..2026-11-09T09:30:00','2026-11-09T13:30:00..']);
-  assert.equal(sessions.properties.task_start,'2026-11-09T09:00:00');
-  assert.equal(sessions.properties.task_end,null);
+  assert.equal(sessions.properties.task_start,undefined);
+  assert.equal(sessions.properties.task_end,undefined);
   assert.throws(()=>mergeTaskProperties(content(),snapshot,{task_sessions:['2026-11-09T10:00..2026-11-09T09:00']},yaml),/作業開始/);
   assert.throws(()=>mergeTaskProperties(content(),snapshot,{task_sessions:['2026-11-09T09:00..','2026-11-09T13:00..']},yaml),/終了日時/);
 });
@@ -92,13 +87,16 @@ test('session drafts parse multi-session and legacy bounds, sort chronologically
 test('clearing sessions clears legacy task_start/task_end and rejects coupled external edits', () => {
   const legacyProps = { ...properties, task_start: '2026-11-09T09:00:00', task_end: '2026-11-09T10:00:00' };
   const legacySnap: TaskSnapshot = { path: snapshot.path, properties: legacyProps, types: {} };
-  const cleared = mergeTaskProperties(content(legacyProps), legacySnap, { task_sessions: null, task_start: null, task_end: null }, yaml);
+  const migrated = mergeTaskProperties(content(legacyProps), legacySnap, {priority:9}, yaml);
+  assert.deepEqual(migrated.properties.task_sessions, ['2026-11-09T09:00:00..2026-11-09T10:00:00']);
+  assert.doesNotMatch(migrated.content, /task_start|task_end/);
+  const cleared = mergeTaskProperties(content(legacyProps), legacySnap, { task_sessions: null }, yaml);
   assert.equal(cleared.properties.task_sessions, null);
-  assert.equal(cleared.properties.task_start, null);
-  assert.equal(cleared.properties.task_end, null);
+  assert.equal(cleared.properties.task_start, undefined);
+  assert.equal(cleared.properties.task_end, undefined);
 
   const sessionProps = { ...properties, task_sessions: ['2026-11-09T09:00:00..2026-11-09T10:00:00'], task_start: '2026-11-09T09:00:00', task_end: '2026-11-09T10:00:00' };
   const sessionSnap: TaskSnapshot = { path: snapshot.path, properties: sessionProps, types: {} };
   const latestWithExternalStartChange = content({ ...sessionProps, task_start: '2026-11-09T08:30:00' });
-  assert.throws(() => mergeTaskProperties(latestWithExternalStartChange, sessionSnap, { task_sessions: ['2026-11-09T09:00..2026-11-09T11:00'] }, yaml), /作業開始.*更新されています/);
+  assert.throws(() => mergeTaskProperties(latestWithExternalStartChange, sessionSnap, { task_sessions: ['2026-11-09T09:00..2026-11-09T11:00'] }, yaml), /作業セッション.*更新されています/);
 });

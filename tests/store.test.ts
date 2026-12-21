@@ -382,18 +382,27 @@ test('deletion rejects stale content, wrong identity, missing notes and trash fa
   assert.equal(bodies.get(task.path),snapshot.content); assert.equal(trashed.size,0);
 });
 
+function firstStart(data:{task_sessions?:string[]}) {
+  assert.ok(!Object.hasOwn(data,'task_start'));
+  return data.task_sessions?.[0]?.split('..')[0] || null;
+}
+function lastEnd(data:{task_sessions?:string[]}) {
+  assert.ok(!Object.hasOwn(data,'task_end'));
+  return data.task_sessions?.at(-1)?.split('..')[1] || null;
+}
+
 test('play/stop atomically save actual timestamps and state, preserving schedule, links and body', async()=>{
   const {store,task,fm,bodies}=await fixture();
   const before=bodies.get(task.path)!;
   const row=()=>store.items().find((i:any)=>i.path===task.path);
   const initial=row();await store.startTask(initial);
   const started=fm.get(task.path);
-  assert.equal(started.status,'on_going');assert.match(started.task_start,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);assert.equal(started.task_end,null);
+  assert.equal(started.status,'on_going');assert.match(firstStart(started)!,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);assert.equal(lastEnd(started),null);
   assert.equal(started.schedule_start,'2026-11-06T09:00:00');assert.equal(started.project,'[[P]]');assert.equal(started.custom,'preserve');
   assert.equal(bodies.get(task.path)!.slice(bodies.get(task.path)!.indexOf('## Notes')),before.slice(before.indexOf('## Notes')));
   await assert.rejects(()=>store.startTask(initial),/更新されています/);
   await store.finishTask(row());
-  const done=fm.get(task.path);assert.equal(done.status,'done');assert.ok(done.task_end);assert.ok(done['completed at']);assert.equal(done.task_start,started.task_start);
+  const done=fm.get(task.path);assert.equal(done.status,'done');assert.ok(lastEnd(done));assert.ok(done['completed at']);assert.equal(firstStart(done),firstStart(started));
   await assert.rejects(()=>store.finishTask(initial));
 });
 test('execution rejects stale time edits, wrong note kinds and future starts',async()=>{
@@ -401,7 +410,7 @@ test('execution rejects stale time edits, wrong note kinds and future starts',as
   const row=store.items().find((i:any)=>i.path===task.path);
   await assert.rejects(()=>store.startTask(store.items().find((i:any)=>i.path===project.path)));
   await store.startTask(row);const running=store.items().find((i:any)=>i.path===task.path);
-  const props={...fm.get(task.path),task_start:'2099-01-01T00:00:00'};
+  const props={...fm.get(task.path),task_sessions:['2099-01-01T00:00:00..']};
   bodies.set(task.path,`---\n${JSON.stringify(props)}\n---\n## Notes\n`);fm.set(task.path,props);store.invalidate();
   await assert.rejects(()=>store.finishTask(running),/更新されています/);
   await assert.rejects(()=>store.finishTask(store.items().find((i:any)=>i.path===task.path)),/開始時刻より前/);
@@ -410,11 +419,11 @@ test('execution rejects stale time edits, wrong note kinds and future starts',as
 
 test('holding stops the actual block and resuming preserves its original start and schedule',async()=>{
   const {store,task,fm}=await fixture();const row=()=>store.items().find((i:any)=>i.path===task.path);
-  await store.startTask(row());const original=fm.get(task.path).task_start;
+  await store.startTask(row());const original=firstStart(fm.get(task.path));
   await store.setStatus(row(),'on_hold');
-  assert.ok(fm.get(task.path).task_end);assert.equal(fm.get(task.path).status,'on_hold');
-  await store.startTask(row());assert.equal(fm.get(task.path).task_start,original);assert.equal(fm.get(task.path).task_end,null);assert.equal(fm.get(task.path).status,'on_going');
-  await store.setStatus(row(),'done');assert.ok(fm.get(task.path).task_end);assert.ok(fm.get(task.path)['completed at']);assert.equal(fm.get(task.path).schedule_start,'2026-11-06T09:00:00');
+  assert.ok(lastEnd(fm.get(task.path)));assert.equal(fm.get(task.path).status,'on_hold');
+  await store.startTask(row());assert.equal(firstStart(fm.get(task.path)),original);assert.equal(lastEnd(fm.get(task.path)),null);assert.equal(fm.get(task.path).status,'on_going');
+  await store.setStatus(row(),'done');assert.ok(lastEnd(fm.get(task.path)));assert.ok(fm.get(task.path)['completed at']);assert.equal(fm.get(task.path).schedule_start,'2026-11-06T09:00:00');
 });
 
 test('returning to ongoing clears only actual end; returning to todo resets both without changing schedule',async()=>{
@@ -424,12 +433,12 @@ test('returning to ongoing clears only actual end; returning to todo resets both
     const completed={...fm.get(task.path)};
     await store.setStatus(row(),target);
     const result=fm.get(task.path);
-    assert.equal(result.task_start,target==='todo'?null:completed.task_start);
-    assert.equal(result.task_end,null);assert.equal(result['completed at'],null);
+    assert.equal(firstStart(result),target==='todo'?null:firstStart(completed));
+    assert.equal(lastEnd(result),null);assert.equal(result['completed at'],null);
     assert.equal(result.schedule_start,completed.schedule_start);assert.equal(result.schedule_end,completed.schedule_end);
     assert.equal(result.project,completed.project);assert.equal(result.custom,'preserve');
     if(target==='todo') {
-      await store.startTask(row());assert.ok(fm.get(task.path).task_start);assert.equal(fm.get(task.path).task_end,null);
+      await store.startTask(row());assert.ok(firstStart(fm.get(task.path)));assert.equal(lastEnd(fm.get(task.path)),null);
     }
   }
 });
@@ -438,12 +447,12 @@ test('dragging todo to ongoing and done records actual timestamps through the co
   const {store,task,fm}=await fixture();const row=()=>store.items().find((i:any)=>i.path===task.path);
   await store.setStatus(row(),'on_going');
   const first={...fm.get(task.path)};
-  assert.match(first.task_start,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);assert.equal(first.task_end,null);
+  assert.match(firstStart(first)!,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);assert.equal(lastEnd(first),null);
   await store.setStatus(row(),'done');
   const done={...fm.get(task.path)};
-  assert.equal(done.task_start,first.task_start);assert.match(done.task_end,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);assert.equal(done['completed at'],done.task_end);
-  await store.setStatus(row(),'todo');assert.equal(fm.get(task.path).task_start,null);assert.equal(fm.get(task.path).task_end,null);
-  await store.setStatus(row(),'done');assert.equal(fm.get(task.path).task_start,null);assert.ok(fm.get(task.path).task_end);
+  assert.equal(firstStart(done),firstStart(first));assert.match(lastEnd(done)!,/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);assert.equal(done['completed at'],lastEnd(done));
+  await store.setStatus(row(),'todo');assert.equal(firstStart(fm.get(task.path)),null);assert.equal(lastEnd(fm.get(task.path)),null);
+  await store.setStatus(row(),'done');assert.equal(fm.get(task.path).task_sessions,null);assert.ok(fm.get(task.path)['completed at']);
   assert.equal(fm.get(task.path).schedule_start,'2026-11-06T09:00:00');
 });
 
@@ -455,7 +464,7 @@ test('setting a parent preserves child state, work timestamps, schedule and body
   await store.setParentTask(store.items().find((i:any)=>i.path===task.path),parent.path);
   const current=fm.get(task.path);
   assert.equal(current.parent_task,'[[Daylight/Tasks/Parent TBD]]');
-  for(const key of ['status','task_start','task_end','schedule_start','schedule_end','project'])assert.equal(current[key],before[key],key);
+  for(const key of ['status','task_sessions','schedule_start','schedule_end','project'])assert.deepEqual(current[key],before[key],key);
   assert.equal(bodies.get(task.path)!.split('\n---\n')[1],body);
   assert.equal(store.items().find((i:any)=>i.path===task.path).parentTaskPath,parent.path);
   await assert.rejects(()=>store.setParentTask(store.items().find((i:any)=>i.path===parent.path),task.path),/循環/);
@@ -474,7 +483,7 @@ test('project changes from the card menu update only project and allow clearing 
   await store.startTask(row());const before={...fm.get(task.path)},body=bodies.get(task.path)!.split('\n---\n')[1];
   await store.setTaskProject(row(),'');assert.equal(fm.get(task.path).project,null);
   await store.setTaskProject(row(),project.path);assert.equal(fm.get(task.path).project,'[[Daylight/Projects/P]]');
-  for(const key of ['status','task_start','task_end','target_date','schedule_start','schedule_end','parent_task','custom'])assert.equal(fm.get(task.path)[key],before[key],key);
+  for(const key of ['status','task_sessions','target_date','schedule_start','schedule_end','parent_task','custom'])assert.deepEqual(fm.get(task.path)[key],before[key],key);
   assert.equal(bodies.get(task.path)!.split('\n---\n')[1],body);
   await assert.rejects(()=>store.setTaskProject(row(),task.path),/プロジェクト/);
   await assert.rejects(()=>store.setTaskProject(row(),'Daylight/Tasks/deleted.md'),/プロジェクト/);
@@ -484,8 +493,8 @@ test('project changes from the card menu update only project and allow clearing 
 test('creating in an ongoing column initializes the same actual start as starting a task',async()=>{
   const {store,fm}=await fixture();
   const file=await store.createTask({...taskInput,status:'on_going'});
-  const props=fm.get(file.path);assert.equal(props.status,'on_going');assert.ok(props.task_start);assert.equal(props.task_end,null);assert.equal(props.schedule_start,null);
-  const done=await store.createTask({...taskInput,status:'done'});assert.ok(fm.get(done.path).task_end);assert.ok(fm.get(done.path)['completed at']);
+  const props=fm.get(file.path);assert.equal(props.status,'on_going');assert.ok(firstStart(props));assert.equal(lastEnd(props),null);assert.equal(props.schedule_start,null);
+  const done=await store.createTask({...taskInput,status:'done'});assert.equal(fm.get(done.path).task_sessions,null);assert.ok(fm.get(done.path)['completed at']);
 });
 
 test('play/pause/resume/finish supports multi-session and parallel running tasks', async()=>{
@@ -498,14 +507,14 @@ test('play/pause/resume/finish supports multi-session and parallel running tasks
   assert.equal(row().status,'on_going');assert.equal(row(second.path).status,'on_going');
   await store.pauseTask(row());
   const paused=fm.get(task.path);
-  assert.equal(paused.status,'on_going');assert.equal(paused.task_sessions.length,1);assert.ok(paused.task_end);assert.equal(paused['completed at'],null);
+  assert.equal(paused.status,'on_going');assert.equal(paused.task_sessions.length,1);assert.ok(lastEnd(paused));assert.equal(paused['completed at'],null);
   await store.startTask(row());
   const resumed=fm.get(task.path);
-  assert.equal(resumed.status,'on_going');assert.equal(resumed.task_sessions.length,2);assert.equal(resumed.task_start,paused.task_start);assert.equal(resumed.task_end,null);
+  assert.equal(resumed.status,'on_going');assert.equal(resumed.task_sessions.length,2);assert.equal(firstStart(resumed),firstStart(paused));assert.equal(lastEnd(resumed),null);
   await store.pauseTask(row());
   await store.finishTask(row());
   const done=fm.get(task.path);
-  assert.equal(done.status,'done');assert.equal(done.task_sessions.length,2);assert.ok(done.task_end);assert.ok(done['completed at']);
+  assert.equal(done.status,'done');assert.equal(done.task_sessions.length,2);assert.ok(lastEnd(done));assert.ok(done['completed at']);
 });
 
 test('custom root routes reading, creating and date-based renaming to the configured kind folders',async()=>{
@@ -582,11 +591,11 @@ test('sidebar updateTask edits, adds, and clears task_sessions including legacy 
   });
   let data = fm.get(task.path);
   assert.deepEqual(data.task_sessions, ['2026-11-06T09:00:00..2026-11-06T09:45:00', '2026-11-06T13:30:00..2026-11-06T14:15:00']);
-  assert.equal(data.task_start, '2026-11-06T09:00:00');
-  assert.equal(data.task_end, '2026-11-06T14:15:00');
+  assert.equal(data.task_start, undefined);
+  assert.equal(data.task_end, undefined);
   assert.equal(row().taskSessions.length, 2);
-  assert.equal(row().taskStart, new Date(2026, 10, 6, 9, 0, 0).getTime());
-  assert.equal(row().taskEnd, new Date(2026, 10, 6, 14, 15, 0).getTime());
+  assert.equal(row().taskSessions[0].start, new Date(2026, 10, 6, 9, 0, 0).getTime());
+  assert.equal(row().taskSessions.at(-1).end, new Date(2026, 10, 6, 14, 15, 0).getTime());
 
   // Edit existing sessions
   await store.updateTask(await store.loadTask(task.path), {
@@ -594,23 +603,19 @@ test('sidebar updateTask edits, adds, and clears task_sessions including legacy 
   });
   data = fm.get(task.path);
   assert.deepEqual(data.task_sessions, ['2026-11-06T08:30:00..2026-11-06T09:45:00']);
-  assert.equal(data.task_start, '2026-11-06T08:30:00');
-  assert.equal(data.task_end, '2026-11-06T09:45:00');
+  assert.equal(data.task_start, undefined);
+  assert.equal(data.task_end, undefined);
   assert.equal(row().taskSessions.length, 1);
 
   // Clear sessions
   await store.updateTask(await store.loadTask(task.path), {
     task_sessions: null,
-    task_start: null,
-    task_end: null,
   });
   data = fm.get(task.path);
   assert.equal(data.task_sessions, null);
-  assert.equal(data.task_start, null);
-  assert.equal(data.task_end, null);
+  assert.equal(data.task_start, undefined);
+  assert.equal(data.task_end, undefined);
   assert.equal(row().taskSessions.length, 0);
-  assert.equal(row().taskStart, null);
-  assert.equal(row().taskEnd, null);
 
   // Legacy task without task_sessions
   fm.get(task.path).task_start = '2026-11-06T10:00:00';
@@ -621,7 +626,7 @@ test('sidebar updateTask edits, adds, and clears task_sessions including legacy 
     task_sessions: ['2026-11-06T10:00..2026-11-06T11:30'],
   });
   assert.deepEqual(fm.get(task.path).task_sessions, ['2026-11-06T10:00:00..2026-11-06T11:30:00']);
-  assert.equal(row().taskEnd, new Date(2026, 10, 6, 11, 30, 0).getTime());
+  assert.equal(row().taskSessions.at(-1).end, new Date(2026, 10, 6, 11, 30, 0).getTime());
 });
 
 test('sidebar updateTask renames task titles, prevents collisions, keeps subfolders, validates titles, and restores on failure', async () => {

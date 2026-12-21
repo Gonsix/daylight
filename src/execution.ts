@@ -1,5 +1,5 @@
 import { t } from './i18n';
-import { dateTime, formatDuration, Item, itemSessions, localTimestamp, parseWorkSessions, recordTaskCompletion, WorkSession } from './model';
+import { formatDuration, Item, itemSessions, localTimestamp, parseWorkSessions, recordTaskCompletion, WorkSession } from './model';
 
 export function isFrontmatterRunning(fm: Record<string, unknown>): boolean {
   const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
@@ -23,52 +23,48 @@ export function serializeWorkSessions(sessions: WorkSession[]): string[] {
   return sessions.map(s => `${localTimestamp(s.start)}..${s.end != null ? localTimestamp(s.end) : ''}`);
 }
 export function syncWorkFields(fm: Record<string, unknown>, sessions: WorkSession[]) {
-  if (!sessions.length) {
-    fm.task_start = null; fm.task_end = null;
-    if (Object.hasOwn(fm, 'task_sessions')) fm.task_sessions = null;
+  fm.task_sessions = sessions.length ? serializeWorkSessions(sessions) : null;
+  delete fm.task_start;
+  delete fm.task_end;
+}
+
+/** Convert legacy work bounds only when the task is saved. */
+export function migrateWorkFields(fm: Record<string, unknown>) {
+  if (!Object.hasOwn(fm,'task_start') && !Object.hasOwn(fm,'task_end')) return;
+  if (fm.task_sessions == null && fm.task_start) {
+    const sessions = parseWorkSessions(null, fm.task_start, fm.task_end);
+    if (!sessions.length || (fm.task_end && sessions[0].end === null)) return;
+    syncWorkFields(fm, sessions);
     return;
   }
-  fm.task_sessions = serializeWorkSessions(sessions);
-  fm.task_start = localTimestamp(sessions[0].start);
-  const last = sessions[sessions.length - 1];
-  fm.task_end = last.end != null ? localTimestamp(last.end) : null;
+  delete fm.task_start;
+  delete fm.task_end;
 }
+
 export function pauseWork(fm: Record<string, unknown>, now = Date.now()) {
   const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
   const last = sessions[sessions.length - 1];
-  const fmStart = dateTime(fm.task_start);
   if (!last || last.end !== null) throw new Error(t("実行中のタスクを選び直してください。"));
-  if (now < last.start || (fmStart !== null && now < fmStart)) throw new Error(t("作業終了が開始時刻より前になっています。"));
+  if (now < last.start) throw new Error(t("作業終了が開始時刻より前になっています。"));
   last.end = now;
   syncWorkFields(fm, sessions);
 }
 /** Keep actual work sessions and timestamps consistent with status transitions. */
 export function recordWorkStatus(fm: Record<string, unknown>, previous: unknown, now = Date.now()) {
+  const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
+  const last = sessions.at(-1);
   if (fm.status === 'todo') {
-    syncWorkFields(fm, []);
+    sessions.length = 0;
   } else if (fm.status === 'on_going') {
-    const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
-    const last = sessions[sessions.length - 1];
-    const fmStart = dateTime(fm.task_start);
-    if (last && last.end === null) {
-      if (last.start > now || (fmStart !== null && fmStart > now)) throw new Error(t("作業開始が現在より後になっています。"));
+    if (last?.end === null) {
+      if (last.start > now) throw new Error(t("作業開始が現在より後になっています。"));
     } else {
       sessions.push({ start: now, end: null });
     }
-    syncWorkFields(fm, sessions);
-  } else {
-    const sessions = parseWorkSessions(fm.task_sessions, fm.task_start, fm.task_end);
-    const last = sessions[sessions.length - 1];
-    const fmStart = dateTime(fm.task_start);
-    if (last && last.end === null) {
-      if (now < last.start || (fmStart !== null && now < fmStart)) throw new Error(t("作業終了が開始時刻より前になっています。"));
-      last.end = now;
-      syncWorkFields(fm, sessions);
-    } else if (sessions.length > 0) {
-      syncWorkFields(fm, sessions);
-    } else if (fm.status === 'done' && previous !== 'done') {
-      fm.task_end = localTimestamp(now);
-    }
+  } else if (last?.end === null) {
+    if (now < last.start) throw new Error(t("作業終了が開始時刻より前になっています。"));
+    last.end = now;
   }
+  syncWorkFields(fm, sessions);
   recordTaskCompletion(fm, previous, now);
 }

@@ -129,7 +129,8 @@ test('task creation is date-only, remote completion closes work at completion ti
   await engine.run(true);
   assert.equal(note.fm.status,'done');
   assert.equal(note.fm['completed at'],localTimestamp(at.getTime()));
-  assert.equal(note.fm.task_end,localTimestamp(at.getTime()));
+  assert.equal(note.fm.task_end,undefined);
+  assert.deepEqual(note.fm.task_sessions,['2026-12-21T13:00:00..'+localTimestamp(at.getTime())]);
   assert.match(rows.get('task1')!.notes!,/^Manual\n\[Daylight\][\s\S]*status: done/);
   assert.ok(calls.some(c=>c.path.includes('showHidden=true')&&c.path.includes('showCompleted=true')));
   await engine.run(true);

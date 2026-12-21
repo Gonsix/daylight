@@ -31,9 +31,9 @@ const listeners=new Set<()=>void>();let revision=0,id=20;
 const emit=()=>{rows=[...rows];revision++;listeners.forEach(fn=>fn());};
 const item=(path:string)=>{const result=rows.find(row=>row.path===path);if(!result)throw Error('Demo item not found');return result;};
 const work=(target:Item,status?:string,pause=false)=>{
- const fm:any={status:status??target.status,task_start:target.taskStart?new NativeDate(target.taskStart).toISOString():null,task_end:target.taskEnd?new NativeDate(target.taskEnd).toISOString():null,task_sessions:itemSessions(target).map(s=>`${local(s.start)}..${s.end===null?'':local(s.end)}`)};
+ const fm:any={status:status??target.status,task_sessions:itemSessions(target).map(s=>`${local(s.start)}..${s.end===null?'':local(s.end)}`)};
  if(pause)pauseWork(fm,clock);else recordWorkStatus(fm,target.status,clock);
- target.status=fm.status;target.taskStart=dateTime(fm.task_start);target.taskEnd=dateTime(fm.task_end);
+ target.status=fm.status;
  target.taskSessions=(fm.task_sessions??[]).map((s:string)=>{const [start,end]=s.split('..');return {start:dateTime(start)!,end:end?dateTime(end):null};});
  target.completedAt=dateTime(fm['completed at']);emit();
 };

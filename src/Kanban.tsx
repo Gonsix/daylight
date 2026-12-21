@@ -183,7 +183,7 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
           {draggedCard?.fromParent && over === status && <p className="daylight-kanban-detach-hint">{t("ドロップして親タスクから外す")}</p>}
           {rows.map(item => {
             const sessions = itemSessions(item), running = isTaskRunning(item), first = sessions[0], latest = sessions[sessions.length - 1];
-            const displayStart = first?.start ?? item.taskStart ?? null, displayEnd = latest ? latest.end : (item.taskEnd ?? null);
+            const displayStart = first?.start ?? null, displayEnd = latest?.end ?? null;
             const showWorkTimes = ['on_going', 'done'].includes(item.status) || (item.status === 'on_hold' && sessions.length > 0);
             const workTitle = sessions.length > 1
               ? sessions.map((s, idx) => `${idx + 1}. ${dayKey(s.start)} ${timeLabel(s.start)} → ${s.end != null ? `${dayKey(s.end)} ${timeLabel(s.end)}` : t("実行中")}`).join('\n')

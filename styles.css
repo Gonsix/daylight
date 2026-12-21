@@ -1259,7 +1259,9 @@
 .daylight-detail-meta dt { color: var(--daylight-muted); }
 .daylight-detail-meta dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .daylight-detail h3 { margin: 24px 0 12px; font-size: 12px; font-weight: 600; }
-.daylight-task-properties { margin-top: 22px; padding-bottom: 18px; border-bottom: 1px solid var(--daylight-border); }
+.daylight-task-properties { margin-top: 22px; }
+.daylight-task-properties .daylight-detail-memo { margin-bottom: 18px; }
+.daylight-task-properties .daylight-detail-memo h3 { margin: 0 0 8px; }
 .daylight-property-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
 .daylight-property-header h3 { margin: 0; }
 .daylight-app .daylight-property-header button { padding: 3px 0; background: none; border: 0; color: var(--daylight-muted); font-size: 10px; }
