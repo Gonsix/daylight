@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4
+
+- Pressing Esc now cancels a pending time range for a new event wherever the focus is. Esc still goes to text fields, open menus, and dialogs first.
+
 ## 0.6.3
 
 - The task sidebar now shows Parent task directly below Project, followed by Notes.

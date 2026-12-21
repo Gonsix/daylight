@@ -3,7 +3,7 @@ import { t, useLanguage } from './i18n';
 import React, { useEffect, useRef, useState } from 'preact/compat';
 import { adjustRange, RangeAction, rangeDateTimes, selectRange, TIME_STEP, TimeRange } from './event';
 import { dayStart, timeLabel } from './model';
-import { confirmRangeOnEnter } from './shortcuts';
+import { confirmRangeOnEnter, hasOpenObsidianOverlay, isImeComposition, isPlainEscape } from './shortcuts';
 
 interface Drag { id: number; action: RangeAction; anchor: number; original: TimeRange; clientY: number; }
 export function TimeSelection({ day, scroller, onConfirm, children }: {
@@ -59,7 +59,13 @@ export function TimeSelection({ day, scroller, onConfirm, children }: {
   useEffect(() => {
     if (!range) return;
     const doc = layer.current!.ownerDocument;
-    const escape = (e: KeyboardEvent) => { if (e.key === 'Escape'&&(active.current||layer.current?.contains(e.target as Node))) { e.preventDefault(); e.stopPropagation(); clear(); } };
+    const escape = (e: KeyboardEvent) => {
+      if (!isPlainEscape(e) || e.repeat || isImeComposition(e) || hasOpenObsidianOverlay(doc)) return;
+      const target = e.target as HTMLElement | null, inLayer = !!layer.current?.contains(target);
+      // Keep Escape for text fields elsewhere (search, detail editor); otherwise cancel the pending range wherever focus is.
+      if (!active.current && !inLayer && target?.closest?.('input, textarea, select, [contenteditable="true"], .cm-editor')) return;
+      e.preventDefault(); e.stopPropagation(); clear();
+    };
     doc.addEventListener('keydown', escape, true);
     return () => doc.removeEventListener('keydown', escape, true);
   }, [range !== null]);
