@@ -36,10 +36,10 @@ const send:Transport = async (url,method,headers,body) => {
 const encode = (data:Uint8Array) => host.btoa(String.fromCharCode(...data)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 export const label = (en:string, ja:string) => getLanguage() === 'ja' ? ja : en;
 interface Config extends State {
-  origin:string; account:string; minutes:number; autoTask:boolean; autoEvent:boolean; enabled:boolean;
+  origin:string; account:string; minutes:number; enabled:boolean;
 }
 const defaults = ():Config => ({origin, account:'', minutes:5, calendar:'', links:{}, fields:Array.from(new Set([...keys.event,...keys.task])),
-  enabled:false,autoTask:false,autoEvent:false});
+  enabled:false});
 
 export class GoogleController {
   // Never fall back to a hosted sign-in service on desktop, even in a mobile-enabled build.
@@ -287,7 +287,6 @@ export class GoogleController {
     api?.stop();
     this.secrets.set(this.desktop ? refreshKey : secret,'');
     this.config.enabled = false;
-    this.config.autoEvent = this.config.autoTask = false;
     this.choices = [];
     this.save();
     try { await api?.revoke(); }
@@ -302,9 +301,9 @@ export class GoogleController {
     this.save();
     this.queuePush();
   }
-  defaultSync(kind:Kind) {
-    if (!this.enabled()) return undefined;
-    return kind==='task' ? this.config.autoTask : this.config.autoEvent;
+  // New notes are sent by default while connected; the create dialogs let people opt out per note.
+  defaultSync(_kind:Kind) {
+    return this.enabled() ? true : undefined;
   }
   created(file:TFile,kind:Kind) {
     void this.enroll(file,kind).catch(error=>this.report(error));
@@ -445,8 +444,6 @@ export class GoogleController {
         d.setValue(String(c.minutes)).onChange(v=>{ c.minutes=Number(v);this.save();this.schedule(); });
       });
       button(frequency,label('Sync now','今すぐ同期'),()=>{void this.run(true);});
-      row(label('Send new events','新規予定を送信')).addToggle(b=>b.setValue(c.autoEvent).onChange(v=>{c.autoEvent=v;this.save();}));
-      row(t("新規タスクをGoogle Tasksに送信（予定日があれば終日タスクとして表示）")).addToggle(b=>b.setValue(c.autoTask).onChange(v=>{c.autoTask=v;this.save();}));
       let selected = '';
       const existing = row(label('Send one existing note','既存ノートを個別に送信'));
       existing.addDropdown(d=>{
