@@ -3,6 +3,7 @@ created at : <% tp.file.creation_date("YYYY-MM-DD") %>
 last updated:
 tags:
 - task
+daylight_id:
 status: todo
 completed at:
 target_date:

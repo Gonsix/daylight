@@ -64,7 +64,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
         {field('workingFolder',t("作業場所"))}
         <label className="daylight-form-field"><span>{t("ゴール")}</span><textarea rows={3} value={project.goal} onChange={e => set('goal',e.currentTarget.value)} /></label>
       </>}
-    {isTask && sync !== undefined && <label className="daylight-switch-row"><span>Google Tasks</span>
+    {isTask && sync !== undefined && <label className="daylight-switch-row"><span>Google Tasks + Calendar</span>
       <span className="daylight-switch"><input type="checkbox" role="switch" checked={sync} onChange={e=>setSync(e.currentTarget.checked)} /><span className="daylight-switch-track" aria-hidden="true" /></span>
     </label>}
     <label className="daylight-form-field"><span>{t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>

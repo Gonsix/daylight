@@ -4,7 +4,7 @@ import { AccountMismatch, Client, calendars, changes, eventPath, HttpError, type
 import { keys, type Kind, type Schedule } from './properties';
 import { Sync, type State } from './sync';
 import { VaultNotes } from './vault';
-import { getLanguage } from '../i18n';
+import { getLanguage, t } from '../i18n';
 import type { DaylightStore } from '../store';
 import { titleFor } from '../model';
 
@@ -204,7 +204,7 @@ export class GoogleController {
     if (!pull && (before !== this.config.last || issues !== this.issues())) this.refresh?.();
   }
   private issues() {
-    return Object.values(this.config.links).filter(link=>link.conflict || link.sending).map(link=>link.label).join(' · ');
+    return Object.values(this.config.links).flatMap(l=>l.slot ? [l,l.slot] : [l]).filter(link=>link.conflict || link.sending).map(link=>link.label).join(' · ');
   }
   hide() { this.refresh = undefined; }
   private desktopApp() {
@@ -297,6 +297,7 @@ export class GoogleController {
   private async enroll(file:TFile,kind:Kind) {
     if (!this.enabled()) return;
     const id = await this.vault.enroll(file,kind);
+    if (this.config.links[id]) return;
     this.config.links[id] = {kind,label:titleFor(file.basename,kind)};
     this.save();
     this.queuePush();
@@ -308,13 +309,17 @@ export class GoogleController {
   created(file:TFile,kind:Kind) {
     void this.enroll(file,kind).catch(error=>this.report(error));
   }
-  canDelete(path:string) {
+  private calendarLink(path:string) {
     const link = this.config.links[this.vault.id(path)];
+    return link?.kind === 'task' ? link.slot : link;
+  }
+  canDelete(path:string) {
+    const link = this.calendarLink(path);
     return this.enabled() && !!link?.remote && !link.readonly && !link.removed && !!link.etag;
   }
   markDelete(path:string) {
-    const link = this.config.links[this.vault.id(path)];
-    if (!this.canDelete(path)) throw new Error(label('Check Google sync settings.','Google連携の設定をご確認ください。'));
+    const link = this.calendarLink(path);
+    if (!link || !this.canDelete(path)) throw new Error(label('Check Google sync settings.','Google連携の設定をご確認ください。'));
     return ()=>{ link.deleting = true; this.save(); this.queuePush(); };
   }
 
@@ -355,7 +360,7 @@ export class GoogleController {
     const status = this.status();
     const badge = row(status.name,status.desc);
     badge.settingEl.addClass?.('daylight-google-status','is-'+status.state);
-    setting.setDesc(label('Sync events and task completion on one device per vault.','予定とタスクの完了を同期します。接続はVaultごとに1台で行ってください。'));
+    setting.setDesc(t("予定とタスクの作業予定を同期します。編集可能な予定の説明欄にDaylight IDを追記します。接続はVaultごとに1台で行ってください。"));
     if (this.login) {
       button(setting,label('Cancel','キャンセル'),()=>this.login?.cancel());
       button(setting,label('Copy link','リンクをコピー'),()=>{
@@ -441,12 +446,12 @@ export class GoogleController {
       });
       button(frequency,label('Sync now','今すぐ同期'),()=>{void this.run(true);});
       row(label('Send new events','新規予定を送信')).addToggle(b=>b.setValue(c.autoEvent).onChange(v=>{c.autoEvent=v;this.save();}));
-      row(label('Send new tasks','新規タスクを送信')).addToggle(b=>b.setValue(c.autoTask).onChange(v=>{c.autoTask=v;this.save();}));
+      row(t("新規タスクをTasksに、作業予定をカレンダーに送信")).addToggle(b=>b.setValue(c.autoTask).onChange(v=>{c.autoTask=v;this.save();}));
       let selected = '';
       const existing = row(label('Send one existing note','既存ノートを個別に送信'));
       existing.addDropdown(d=>{
         d.addOption('','—');
-        for (const item of this.store.items()) if (item.kind !== 'project' && !this.vault.id(item.path)) d.addOption(item.path,item.path);
+        for (const item of this.store.items()) if (item.kind !== 'project' && !c.links[this.vault.id(item.path)]) d.addOption(item.path,item.path);
         d.onChange(value=>{selected=value;});
       });
       button(existing,label('Send','送信'),()=>{
@@ -456,7 +461,7 @@ export class GoogleController {
       });
       const issues = this.issues();
       if (issues) row(label('Review changes in Google and Daylight','GoogleとDaylightで変更内容を確認'),issues);
-      for (const link of Object.values(c.links)) {
+      for (const link of Object.values(c.links).flatMap(l=>l.slot ? [l,l.slot] : [l])) {
         if (!link.conflict || !link.review) continue;
         const review = link.review;
         const format = (s:Schedule) => [s.title,s.start,'–',s.end].join(' ');

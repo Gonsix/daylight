@@ -5,7 +5,7 @@ type Root = ReturnType<typeof createRoot>;
 import { Modal, Notice, setIcon } from 'obsidian';
 import { DaylightStore } from './store';
 import { EventInput, EventSnapshot, KEEP_PROJECT, MINUTE_MS, allDayDates, eventDateTimes, isReminderMinute, validateEvent } from './event';
-import { dateTime, dayKey, isActive, isStatus, moveDay, STATUS, timeLabel } from './model';
+import { dateTime, dayKey, isActive, moveDay, timeLabel } from './model';
 import { submitOnCommandEnter } from './shortcuts';
 import { bindThemeAttribute, getTheme, useTheme } from './theme';
 
@@ -118,9 +118,6 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
         {seed.projectPath === KEEP_PROJECT && <option value={KEEP_PROJECT}>{snapshot?.projectLabel || t("現在の設定")}</option>}
         {seed.projectPath && seed.projectPath !== KEEP_PROJECT && !projects.some(p => p.path === seed.projectPath) && <option value={seed.projectPath}>{snapshot?.projectLabel || seed.projectPath}</option>}
         {projects.map(p => <option key={p.path} value={p.path}>{p.title}</option>)}</select></label>
-      <label className="daylight-form-field"><span>{t("状態")}</span><select value={input.status} onChange={e => set('status',e.currentTarget.value)}>
-        {!isStatus(input.status) && <option value={input.status}>{input.status || t("未設定")}</option>}
-        {Object.entries(STATUS).map(([value,state]) => <option key={value} value={value}>{state.label}</option>)}</select></label>
     </div>
     <fieldset className="daylight-reminder-fields" ref={reminderSection}>
       <EventSwitch label={t("リマインダー")} checked={remindersEnabled} onChange={enabled => {
@@ -158,7 +155,7 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
     {snapshot?.notes && <div className="daylight-existing-notes">{snapshot.notes}</div>}
     <label className="daylight-form-field"><span>{snapshot ? t("メモを追記") : t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>
     {error && <p className="daylight-error" role="alert">{error}</p>}
-    {confirmDelete && snapshot && store.google?.canDelete(snapshot.path) && <EventSwitch label={store.language === 'ja' ? 'Googleカレンダーからも削除' : 'Also delete from Google Calendar'} checked={deleteGoogle} onChange={setDeleteGoogle} />}
+    {confirmDelete && snapshot && store.google?.canDelete(snapshot.path) && <EventSwitch label={t("Googleカレンダーからも削除")} checked={deleteGoogle} onChange={setDeleteGoogle} />}
     {confirmDelete && <div className="daylight-delete-confirm" role="alert"><p>{t("予定ノートをゴミ箱に移します。")}</p><button type="button" onClick={() => {setDeleteGoogle(false);setConfirmDelete(false);}}>{t("戻る")}</button><button type="button" className="daylight-delete" onClick={() => { void (async () => {
       if (!snapshot || saving.current) return;
       saving.current=true;setBusy(true);setError('');
@@ -194,6 +191,6 @@ class EventModal extends Modal {
   onClose() { this.stopTheme?.(); this.stopTheme = null; this.stopLanguage?.(); this.stopLanguage = null; this.root?.unmount(); this.root = null; this.contentEl.empty(); }
 }
 export function openEventModal(store: DaylightStore, range: { start: string; end: string }, projectPath = '') {
-  new EventModal(store, { ...range, projectPath, title: '', status: 'todo', memo: '' }).open();
+  new EventModal(store, { ...range, projectPath, title: '', memo: '' }).open();
 }
 export function openEditEventModal(store: DaylightStore, path: string) { new EventModal(store, undefined, path).open(); }

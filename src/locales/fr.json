@@ -1,4 +1,7 @@
 {
+  "予定とタスクの作業予定を同期します。編集可能な予定の説明欄にDaylight IDを追記します。接続はVaultごとに1台で行ってください。": "Synchronisez les événements et les tâches planifiées sur un seul appareil par coffre. Les descriptions modifiables incluront un identifiant Daylight.",
+  "新規タスクをTasksに、作業予定をカレンダーに送信": "Envoyer les nouvelles tâches à Tasks et leurs horaires à Agenda",
+  "Googleカレンダーからも削除": "Supprimer aussi de Google Agenda",
   "通知音の種類": "Son de notification",
   "通知音の音量": "Volume des notifications",
   "オリジナル": "Original",

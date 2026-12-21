@@ -26,12 +26,16 @@ export class VaultNotes implements Notes {
     return typeof id === 'string' && /^[a-f0-9]{32}$/.test(id) ? id : '';
   }
   async enroll(file:TFile, kind:Kind) {
-    const id = crypto.randomUUID().replace(/-/g,'');
+    let id = crypto.randomUUID().replace(/-/g,'');
     await this.store.withGoogleWrite(async () => {
       await this.app.vault.process(file, content => {
         if (this.store.storage.kind(file.path) !== kind) throw new Conflict();
         const doc = documentFor(kind)(content,yaml);
-        if (doc.fm.daylight_id) throw new Conflict();
+        if (doc.fm.daylight_id) {
+          if (typeof doc.fm.daylight_id !== 'string' || !/^[a-f0-9]{32}$/.test(doc.fm.daylight_id)) throw new Conflict();
+          id = doc.fm.daylight_id;
+          return content;
+        }
         doc.fm.daylight_id = id;
         return serialize(doc.fm,doc.body,doc.newline);
       });
@@ -53,8 +57,8 @@ export class VaultNotes implements Notes {
     return notes;
   }
 
-  private destination(name:string, day:string, current = '') {
-    const root = this.store.storage.folder('event');
+  private destination(name:string, day:string, current = '', kind:Kind = 'event') {
+    const root = current ? current.slice(0,current.lastIndexOf('/')) : this.store.storage.folder(kind);
     for (let i=0; i<10000; i++) {
       const path = root+'/'+name+' '+day+(i ? ' '+i : '')+'.md';
       if (path === current || !this.app.vault.getAbstractFileByPath(path)) return path;
@@ -64,7 +68,7 @@ export class VaultNotes implements Notes {
 
   async importEvent(id:string, event:Schedule):Promise<Note> {
     const title = safeName(event.title);
-    const fm:Fields = {...fields(event), 'created at':dayKey(),tags:['event'],status:'todo',
+    const fm:Fields = {...fields(event), 'created at':dayKey(),tags:['event'],
       daylight_id:id,reminders_enabled:false};
     let path = '';
     await this.store.withGoogleWrite(async () => {
@@ -79,6 +83,7 @@ export class VaultNotes implements Notes {
     if (!(file instanceof TFile)) throw new Conflict();
     const fm = {...note.fm};
     let title = note.title;
+    if (note.kind === 'event') delete fm.status;
     if (edit.event) {
       title = safeName(edit.event.title);
       Object.assign(fm,fields(edit.event));
@@ -87,13 +92,16 @@ export class VaultNotes implements Notes {
       fm.status = 'done';
       try { recordWorkStatus(fm,note.fm.status,edit.completed); } catch { throw new Conflict(); }
     }
-    if (edit.removed) {
-      fm.status = 'cancelled';
+    if (edit.removed && note.kind === 'task') {
+      fm.schedule_start = fm.schedule_end = null;
+      delete fm.all_day;
+      delete fm.timezone;
+    } else if (edit.removed) {
       fm.google_deleted = true;
       fm.reminders_enabled = false;
     }
     await this.store.withGoogleWrite(async () => {
-      const dest = edit.event ? this.destination(title,edit.event.start.slice(0,10),file.path) : file.path;
+      const dest = edit.event ? this.destination(title,edit.event.start.slice(0,10),file.path,note.kind) : file.path;
       let previous = '';
       const written = await this.app.vault.process(file,latest => {
         const doc = documentFor(note.kind)(latest,yaml);

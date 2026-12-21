@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { adjustRange, EventInput, rangeDateTimes, readReminderMinutes, renderEvent, selectRange, updateEventDocument, validateEvent } from '../src/event';
 
-const input: EventInput = { title: '研究ミーティング', start: '2026-11-06T09:03', end: '2026-11-06T10:17', status: 'todo', projectPath: '', memo: '' };
+const input: EventInput = { title: '研究ミーティング', start: '2026-11-06T09:03', end: '2026-11-06T10:17', projectPath: '', memo: '' };
 
 test('events round-trip distinct reminder offsets, the default, and an explicit opt-out', () => {
   const yaml = { parse: JSON.parse, stringify: JSON.stringify };
@@ -51,7 +51,7 @@ test('midnight selection maps to next day and modal values preserve one-minute p
   const result=validateEvent(input);assert.equal(result.start,'2026-11-06T09:03:00');assert.equal(result.end,'2026-11-06T10:17:00');
 });
 test('invalid titles, missing/inverted dates and sub-minute values cannot be saved', () => {
-  for (const patch of [{title:''},{title:'../escape'},{start:''},{end:'2026-11-06T09:00'},{end:'2026-11-06T10:17:01'},{status:'unknown'}]) assert.throws(()=>validateEvent({...input,...patch}));
+  for (const patch of [{title:''},{title:'../escape'},{start:''},{end:'2026-11-06T09:00'},{end:'2026-11-06T10:17:01'}]) assert.throws(()=>validateEvent({...input,...patch}));
 });
 test('real Event template is expanded, attributes preserved and memo appended without altering URL', () => {
   const template=readFileSync('templates/Event.md','utf8')+'\n## URL\n\n- https://example.com/meeting\n';
@@ -60,7 +60,7 @@ test('real Event template is expanded, attributes preserved and memo appended wi
     parse:()=>({tags:['event','meeting'],status:'todo','created at':'', 'last updated':null, custom:'keep'}),
     stringify:value=>{fm=value;return JSON.stringify(value);},
   });
-  assert.equal(fm.custom,'keep');assert.equal(fm.status,'todo');assert.equal(fm.target_date,'2026-11-06');
+  assert.equal(fm.custom,'keep');assert.equal(fm.status,undefined);assert.equal(fm.target_date,'2026-11-06');
   assert.equal(fm.schedule_start,'2026-11-06T09:03:00');assert.equal(fm.schedule_end,'2026-11-06T10:17:00');
   assert.equal(fm.project,'[[notes/研究]]');assert.equal(fm['created at'],'2026-11-06');assert.deepEqual(fm.tags,['event','meeting']);
   assert.ok(result.includes('## URL'));assert.ok(result.includes('## Notes'));assert.ok(result.includes('打ち合わせの準備'));assert.ok(!result.includes('<%'));

@@ -193,7 +193,7 @@ export function TaskProperties({ item, store, revision, onSaved, actions, initia
           onChange={e=>{dirty.current=true;setTitle(e.currentTarget.value);setError('');}} />
       </label>
       {TASK_FIELDS.map(field)}
-      <div className="daylight-extra-properties">{keys.filter(k=>!TASK_FIELDS.includes(k)).map(field)}</div>
+      <div className="daylight-extra-properties">{keys.filter(k=>k !== 'daylight_id' && !TASK_FIELDS.includes(k)).map(field)}</div>
       {adding?<div className="daylight-new-property">
         <input autoFocus aria-label={t("新しいプロパティ名")} placeholder={t("プロパティ名")} value={name} onChange={e=>setName(e.currentTarget.value)} />
         <select aria-label={t("新しいプロパティの種類")} value={newType} onChange={e=>setNewType(e.currentTarget.value)}>{[['text',t("テキスト")],['number',t("数値")],['boolean',t("チェック")],['date',t("日付")],['datetime',t("日時")],['list',t("リスト")],['yaml',t("構造化データ")]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>

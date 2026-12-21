@@ -41,7 +41,7 @@ const STATUS_VAR: Record<Status, string> = {
   cancelled: 'var(--daylight-status-cancelled)',
 };
 const stateColor = (item: Item) => ({
-  '--daylight-state': isStatus(item.status) ? STATUS_VAR[item.status] : 'var(--daylight-status-unknown)',
+  '--daylight-state': item.kind === 'event' ? 'var(--daylight-status-todo)' : isStatus(item.status) ? STATUS_VAR[item.status] : 'var(--daylight-status-unknown)',
 } as CSSProperties);
 function StatusSelect({ item, store }: { item: Item; store: DaylightStore }) {
   useLanguage();
@@ -119,7 +119,7 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
               {slot.end - slot.start >= 42 && <time>{slot.source === 'actual' ? t("実績") : ''}{timeLabel(slot.from)}–{slot.running ? t("実行中") : timeLabel(slot.to)}</time>}
               {slot.end - slot.start >= 76 && slot.item.projectLabel && <span className="daylight-slot-project">{slot.item.projectLabel}</span>}
             </button>
-            {slot.end - slot.start >= 104 && <StatusSelect item={slot.item} store={store} />}
+            {slot.item.kind !== 'event' && slot.end - slot.start >= 104 && <StatusSelect item={slot.item} store={store} />}
           </article>)}
           {day === dayKey(now) && nowMinute >= start && nowMinute <= lastHour * 60 && <div className="daylight-now" style={{ top: nowMinute - start }}><span /></div>}
         </TimeSelection>
@@ -194,7 +194,7 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, rev
     </div>
     <h2 tabIndex={-1} ref={heading}>{item.title}</h2>
     {item.kind==='task'?<TaskProperties item={item} store={store} revision={revision} onSaved={onRetarget} saveRef={taskSaveRef} actions={<button type="button" className="daylight-detail-delete" onClick={() => openDeleteNoteModal(store,item,handleDeleted)}>{t("削除")}</button>}/>:<>
-    <StatusSelect item={item} store={store} />
+    {item.kind !== 'event' && <StatusSelect item={item} store={store} />}
     <dl className="daylight-detail-meta">
       {item.projectLabel && <><dt>{t("プロジェクト")}</dt><dd>{item.projectLabel}</dd></>}
         {item.allDay && hasSchedule(item) ? <><dt>{t("終日")}</dt><dd>{dayKey(item.start!)}

@@ -3,7 +3,7 @@ created at : <% tp.file.creation_date("YYYY-MM-DD") %>
 last updated:
 tags:
 - event
-status: todo
+daylight_id:
 target_date:
 schedule_start:
 schedule_end:

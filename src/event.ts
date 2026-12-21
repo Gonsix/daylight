@@ -1,6 +1,6 @@
 import { isRecord, stringList, hasControlCharacters } from './value';
 import { t } from './i18n';
-import { appendMemo, dateTime, dayKey, dayStart, isStatus, moveDay, Status, timeLabel, validDay } from './model';
+import { appendMemo, dateTime, dayKey, dayStart, moveDay, timeLabel, validDay } from './model';
 
 export interface TimeRange { start: number; end: number; }
 export const TIME_STEP = 30;
@@ -30,7 +30,7 @@ export function rangeDateTimes(day: string, range: TimeRange) {
   return { start: format(range.start), end: format(range.end) };
 }
 export interface EventInput {
-  title: string; start: string; end: string; status: string; projectPath: string; memo: string;
+  title: string; start: string; end: string; projectPath: string; memo: string;
   /** All-day inputs use inclusive local dates. Stored schedules always end exclusively. */
   allDay?: boolean;
   reminderMinutes?: number[];
@@ -68,7 +68,7 @@ export const KEEP_PROJECT = '__keep_original_project__';
 export interface EventSnapshot {
   path: string; content: string; input: EventInput; notes: string; projectLabel: string;
 }
-export function validateEvent(input: EventInput): { title: string; start: string; end: string; status: Status; reminderMinutes?: number[] } {
+export function validateEvent(input: EventInput): { title: string; start: string; end: string; reminderMinutes?: number[] } {
   const title = input.title.trim();
   if (!title) throw new Error(t("タイトルを入力してください。"));
   if (/[\\/:*?"<>|#^[\]]/.test(title) || hasControlCharacters(title) || /\.$/.test(title)) throw new Error(t("タイトルにファイル名で使えない記号が含まれています。"));
@@ -78,10 +78,9 @@ export function validateEvent(input: EventInput): { title: string; start: string
   if (start === null || end === null) throw new Error(t("開始・終了日時を入力してください。"));
   if (start % 60000 || end % 60000) throw new Error(t("時刻は1分単位で指定してください。"));
   if (end <= start) throw new Error(t("終了日時は開始日時より後にしてください。"));
-  if (!isStatus(input.status)) throw new Error(t("状態を選択してください。"));
   if (input.reminderMinutes?.some(value => !isReminderMinute(value))) throw new Error(t("リマインダーは0分以上の整数で入力してください。"));
   const format = (time: number) => `${dayKey(time)}T${timeLabel(time)}:00`;
-  return { title, start: format(start), end: format(end), status: input.status, reminderMinutes: readReminderMinutes(input.reminderMinutes) };
+  return { title, start: format(start), end: format(end), reminderMinutes: readReminderMinutes(input.reminderMinutes) };
 }
 
 export interface YamlAdapter { parse: (source: string) => unknown; stringify: (value: unknown) => string; }
@@ -95,7 +94,7 @@ export function eventDocument(content: string, yaml: YamlAdapter) {
   return { fm, body: content.slice(match[0].length), newline: content.includes('\r\n') ? '\r\n' : '\n' };
 }
 function setEventProperties(fm: Record<string, unknown>, input: EventInput, checked: ReturnType<typeof validateEvent>, project: unknown) {
-  fm.status = checked.status; fm.target_date = checked.start.slice(0, 10);
+  delete fm.status; fm.target_date = checked.start.slice(0, 10);
   fm.schedule_start = checked.start; fm.schedule_end = checked.end; fm.project = project;
   if (input.allDay) fm.all_day = true;
   else delete fm.all_day;
@@ -124,6 +123,7 @@ export function renderEvent(template: string, input: EventInput, projectLink: st
   const tags = stringList(fm.tags);
   fm.tags = Array.from(new Set([...tags.filter((tag: string) => !['task', 'project', '#task', '#project'].includes(tag)), 'event']));
   fm['created at'] = createdDay;
+  fm.daylight_id = crypto.randomUUID().replace(/-/g,'');
   setEventProperties(fm, input, value, projectLink || null);
   const body = expanded.slice(match[0].length);
   let content = `---\n${yaml.stringify(fm).trimEnd()}\n---\n${body}`;

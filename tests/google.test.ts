@@ -88,7 +88,8 @@ function fixture() {
         note.fm.status = 'done';
         recordWorkStatus(note.fm,previous,edit.completed);
       }
-      if(edit.removed) note.fm.google_deleted = true;
+      if(edit.removed && note.kind==='task') note.fm.schedule_start=note.fm.schedule_end=null;
+      else if(edit.removed) note.fm.google_deleted = true;
       return note;
     },
   };
@@ -122,7 +123,7 @@ test('task creation is date-only, remote completion closes work at completion ti
   await engine.run(false);
   const task = rows.get('task1')!;
   assert.equal(task.due,'2026-12-21T00:00:00.000Z');
-  assert.equal(task.notes,properties('task',fm,keys.task));
+  assert.equal(task.notes,properties('task',fm,keys.task,note.id));
   const at = new Date('2026-12-21T13:45:00');
   Object.assign(task,{status:'completed',completed:at.toISOString(),notes:'Manual\n'+task.notes});
   await engine.run(true);
@@ -141,7 +142,8 @@ test('local task completion patches Google and uncertain task inserts are not re
   await f.engine.run(false);
   assert.equal(f.rows.get('task1')?.status,'completed');
   const other = fixture();
-  other.add('task');
+  const unscheduled = other.add('task');
+  unscheduled.fm.schedule_start=unscheduled.fm.schedule_end=null;
   other.fail(503);
   await assert.rejects(()=>other.engine.run(false));
   other.fail(0);
@@ -172,8 +174,9 @@ test('remote event imports once, preserves edits, deletion retains the local doc
   await f.engine.run(false);
   await f.engine.run(true);
   assert.equal(f.local.length,1);
-  assert.equal(f.calls.filter(c=>c.method!=='GET').length,0);
-  row.summary='Moved';
+  assert.equal(f.calls.filter(c=>c.method!=='GET').length,1);
+  assert.equal(f.rows.get(row.id)!.description,'Manual notes\n\n[Daylight]\ndaylight-id: '+f.local[0].id+'\n[/Daylight]');
+  f.rows.get(row.id)!.summary='Moved';
   await f.engine.run(true);
   assert.equal(f.local[0].title,'Moved');
   f.local[0].title='Local';
@@ -205,6 +208,8 @@ test('event conflict selection is bound to the reviewed revisions',async ()=>{
   f.rows.set(row.id,row);
   await f.engine.run(true);
   const note = f.local[0], link = f.state.links[note.id];
+  Object.assign(row,f.rows.get(row.id));
+  f.rows.set(row.id,row);
   note.title='Local';
   row.summary='Remote';
   row.etag='two';
@@ -226,6 +231,7 @@ test('changing the memo allowlist never publishes untouched calendar imports',as
   const f=fixture(), row=appointment();
   f.rows.set(row.id,row);
   await f.engine.run(true);
+  f.calls.length=0;
   f.state.fields = ['target_date'];
   await f.engine.run(false);
   await f.engine.run(true);
@@ -240,4 +246,88 @@ test('poll without changes does not read every linked event again',async ()=>{
   await f.engine.run(true);
   assert.equal(f.calls.length,1);
   assert.match(f.calls[0].path,/syncToken=token/);
+});
+
+function identified(kind:'event'|'task') {
+  const f=fixture(), note=f.add(kind);
+  const id=crypto.randomUUID().replace(/-/g,'');
+  note.id=id;
+  note.fm.daylight_id=id;
+  f.state.links[id]=f.state.links.abc;
+  delete f.state.links.abc;
+  return {...f,note,id};
+}
+
+test('scheduled tasks share one ID across Tasks and Calendar and round-trip time and title',async()=>{
+  const f=identified('task');
+  f.state.fields=[];
+  await f.engine.run(false);
+  const marker='[Daylight]\ndaylight-id: '+f.id+'\n[/Daylight]';
+  const row=f.rows.get(f.id)!;
+  assert.equal(row.description,marker);
+  assert.equal(f.rows.get('task1')!.notes,marker);
+  row.summary='Moved';
+  row.start={dateTime:'2026-12-23T10:00:00Z'};
+  row.end={dateTime:'2026-12-23T11:00:00Z'};
+  await f.engine.run(true);
+  assert.equal(f.local.length,1);
+  assert.equal(f.note.title,'Moved');
+  assert.equal(f.note.fm.schedule_start,localTimestamp(Date.parse(row.start.dateTime!)));
+  assert.equal(f.rows.get('task1')!.title,'Moved');
+  f.note.title='Back';
+  await f.engine.run(false);
+  assert.equal(f.rows.get(f.id)!.summary,'Back');
+  f.rows.get(f.id)!.status='cancelled';
+  await f.engine.run(true);
+  assert.equal(f.note.fm.schedule_start,null);
+  assert.equal(f.note.fm.status,'on_going');
+  assert.equal(f.note.fm.google_deleted,undefined);
+});
+
+test('recover links by marker and review changed titles without importing duplicates',async()=>{
+  for (const kind of ['event','task'] as const) {
+    const f=identified(kind);
+    await f.engine.run(false);
+    f.state.links={};
+    const row=f.rows.get(f.id)!;
+    f.rows.delete(f.id);
+    row.id='other';
+    row.summary='Google edit';
+    f.rows.set(row.id,row);
+    await f.engine.run(true);
+    const owner=f.state.links[f.id];
+    const link=kind==='task'?owner.slot!:owner;
+    assert.equal(link.review?.google.title,'Google edit');
+    assert.equal(f.local.length,1);
+    link.review!.choice='google';
+    await f.engine.run(true);
+    assert.equal(f.note.title,'Google edit');
+    assert.equal(f.calls.filter(c=>c.method==='POST').length,kind==='task'?2:1);
+  }
+});
+
+test('duplicate Google markers pause sync without importing copies or publishing edits',async()=>{
+  const f=identified('event');
+  await f.engine.run(false);
+  f.rows.set('copy',{...f.rows.get(f.id)!,id:'copy'});
+  f.note.title='Local edit';
+  await f.engine.run(true);
+  assert.equal(f.state.links[f.id].conflict,true);
+  await f.engine.run(false);
+  assert.equal(f.local.length,1);
+  assert.equal(f.rows.get(f.id)!.summary,'Plan');
+});
+
+test('clearing a task schedule removes only its Calendar event and allows rescheduling',async()=>{
+  const f=identified('task');
+  await f.engine.run(false);
+  f.note.fm.schedule_start=f.note.fm.schedule_end=null;
+  await f.engine.run(false);
+  assert.equal(f.rows.has(f.id),false);
+  assert.ok(f.rows.has('task1'));
+  Object.assign(f.note.fm,fm);
+  await f.engine.run(false);
+  const key=f.state.links[f.id].slot!.remote!;
+  assert.notEqual(key,f.id);
+  assert.ok(f.rows.get(key)!.description!.includes(f.id));
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.1
+
+- Events no longer have a status or appear in the unfinished task list. Task and project statuses stay the same.
+- Tasks linked to Google Tasks now also appear on your selected Google Calendar when they have a start and end time. Title and time changes sync both ways. Deleting the calendar event clears the scheduled time and keeps the task.
+- Daylight assigns an ID to each new task and event. Sync adds the ID to Google Tasks notes and editable Calendar descriptions, including imported events. People who can read the description can see the ID. Invitations and recurring events remain read-only.
+- Daylight uses these IDs to match notes after reconnecting. If both sides changed, choose which title and time to keep in settings.
+
 ## 0.6.0
 
 - Add optional Google Calendar event sync and Google Tasks completion sync. Desktop sign-in supports PKCE and loopback redirects without a hosted service.

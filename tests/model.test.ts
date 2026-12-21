@@ -75,7 +75,7 @@ test('today tasks include scheduled tasks even with a different target date', ()
 test('carryover includes only past todo/ongoing, never current schedules, holds or completed', () => {
   const old=item({targetDate:'2026-11-05'});
   const items=[old,item({targetDate:'2026-11-05',status:'done'}),item({targetDate:'2026-11-05',status:'on_hold'}),item({targetDate:'',status:'on_going'}),timed('2026-11-05T23:00:00','2026-11-06T02:00:00'),timed('2026-11-06T09:00:00','2026-11-06T10:00:00',{targetDate:'2026-11-05'}),item({kind:'event',targetDate:'2026-11-04',status:'on_going'})];
-  const result=carryovers(items,'2026-11-06');assert.equal(result.length,2);assert.ok(result.includes(old));
+  const result=carryovers(items,'2026-11-06');assert.equal(result.length,1);assert.ok(result.includes(old));
   assert.equal(old.targetDate,'2026-11-05');
 });
 test('append preserves frontmatter, Notes, and child task section', () => {

@@ -200,7 +200,7 @@ export function filterTasks(items: Item[], day: string, tab: TaskTab): Item[] {
 export function carryovers(items: Item[], day: string): Item[] {
   const start = dayStart(day);
   return items.filter(i => {
-    if (i.kind === 'project' || !['todo', 'on_going'].includes(i.status)) return false;
+    if (i.kind !== 'task' || !['todo', 'on_going'].includes(i.status)) return false;
     if (hasSchedule(i)) return i.end! <= start;
     return (i.targetDate && i.targetDate < day) || (i.start !== null && i.start < start);
   }).sort((a, b) => (a.targetDate || dayKey(a.start ?? start)).localeCompare(b.targetDate || dayKey(b.start ?? start)));

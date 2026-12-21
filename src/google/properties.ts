@@ -7,11 +7,12 @@ export class Conflict extends Error {}
 export const common = ['project', 'status', 'target_date', 'schedule_start', 'schedule_end'];
 export const keys = {
   task: [...common, 'parent_task', 'due', 'completed at'],
-  event: [...common, 'all_day', 'timezone', 'reminders_enabled', 'reminder_minutes'],
+  event: [...common.filter(key=>key !== 'status'), 'all_day', 'timezone', 'reminders_enabled', 'reminder_minutes'],
 };
 
-export function properties(kind: Kind, fm: Fields, names: string[]): string {
+export function properties(kind: Kind, fm: Fields, names: string[], id?:string): string {
   const lines = ['[Daylight]'];
+  if (id) lines.push('daylight-id: '+id);
   for (const key of keys[kind]) {
     if (!names.includes(key)) continue;
     const raw = fm[key];
@@ -25,6 +26,12 @@ export function properties(kind: Kind, fm: Fields, names: string[]): string {
     lines.push(key + ': ' + value);
   }
   return lines.length === 1 ? '' : [...lines, '[/Daylight]'].join('\n');
+}
+
+export function identity(text = '') {
+  const block = text.replace(/\r\n/g,'\n').match(/\[Daylight\]\n[\s\S]*?\n\[\/Daylight\]/)?.[0];
+  const id = block?.match(/^daylight-id: ([a-f0-9]{32})$/m)?.[1];
+  return id ? {id,block} : undefined;
 }
 
 // Compare only our previous block. Manual text around it is never parsed or replaced.

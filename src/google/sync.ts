@@ -1,5 +1,5 @@
 import { changes, eventPath, HttpError, itemPath, pages, taskPath, type GoogleApi } from './api';
-import { Conflict, eventBody, keys, mergeMemo, properties, remoteSchedule, schedule, taskBody,
+import { Conflict, eventBody, identity, keys, mergeMemo, properties, remoteSchedule, schedule, taskBody,
   type Fields, type Kind, type Remote, type Schedule } from './properties';
 
 export interface Note { id:string; path:string; title:string; kind:Kind; fm:Fields }
@@ -12,6 +12,7 @@ export interface Link {
   kind:Kind; label:string; remote?:string; etag?:string; memo?:string;
   base?:string; remoteBase?:string; readonly?:boolean; removed?:boolean;
   sending?:boolean; conflict?:boolean; deleting?:boolean; imported?:boolean;
+  ambiguous?:boolean; slot?:Link; eventId?:string; marker?:string;
   localTitle?:string; completed?:boolean;
   review?:{local:Schedule; google:Schedule; etag:string; choice?:'local'|'google'};
 }
@@ -39,7 +40,7 @@ export class Sync {
       localTitle:note.title, completed:remote.status === 'completed', review:undefined});
     this.save();
   }
-  private memo(note:Note) { return properties(note.kind,note.fm,this.state.fields); }
+  private memo(note:Note) { return properties(note.kind,note.fm,this.state.fields,note.id); }
   private snapshot(note:Note,link:Link) {
     // A preference change alone must not publish notes on untouched imports.
     return link.imported ? properties(note.kind,note.fm,keys[note.kind]) : this.memo(note);
@@ -66,37 +67,41 @@ export class Sync {
       }
       return;
     }
-    const body = {...eventBody(schedule(note.title,note.fm)),id:note.id,description:memo};
+    const body = {...eventBody(schedule(note.title,note.fm)),id:link.eventId ?? note.id,description:memo};
     try {
       this.remember(link,note,await this.api.call<Remote>(path,'POST',body),memo);
     } catch (error) {
       if (!(error instanceof HttpError && error.status === 409)) throw error;
-      const row = await this.api.call<Remote>(itemPath(path,note.id));
+      const row = await this.api.call<Remote>(itemPath(path,body.id));
       if (deleted(row) || (row.description ?? '') !== memo || remoteCore(row,'event') !== localCore(note)) throw new Conflict();
       this.remember(link,note,row,memo);
     }
   }
 
   private async reconcile(note:Note, link:Link, incoming?:Remote) {
-    const event = note.kind === 'event';
+    const original = note;
+    const event = link.kind === 'event';
+    if (event && note.kind === 'task') note = {...note,kind:'event'};
     const path = event ? eventPath(this.state.calendar) : taskPath;
     if (!link.remote) return this.insert(note,link,path);
     const url = itemPath(path,link.remote);
     let localChanged = localCore(note) !== link.base;
     const memoChanged = this.snapshot(note,link) !== link.memo;
-    if (!incoming && !localChanged && (link.readonly || !memoChanged) && !link.conflict) return;
+    if ((!link.imported || link.marker || link.readonly) && !incoming && !localChanged && (link.readonly || !memoChanged) && !link.conflict) return;
     const row = incoming ?? await this.api.call<Remote>(url);
     this.check();
     if (deleted(row)) {
       if (localChanged || memoChanged && !link.readonly) throw new Conflict();
-      if (event) await this.notes.update(note,{removed:true});
+      if (event) Object.assign(original,await this.notes.update(original,{removed:true}));
       link.removed = true;
       link.conflict = false;
       this.save();
       return;
     }
+    const marker = identity(event ? row.description : row.notes);
+    if (marker && marker.id !== note.id) throw new Conflict();
     const remoteChanged = remoteCore(row,note.kind) !== link.remoteBase;
-    if (!localChanged && !memoChanged && !remoteChanged && !link.conflict && row.etag === link.etag &&
+    if ((!link.imported || link.marker || link.readonly) && !localChanged && !memoChanged && !remoteChanged && !link.conflict && row.etag === link.etag &&
         (event || link.completed === (row.status === 'completed'))) return;
     const patch:Fields = {};
     if (event) {
@@ -112,8 +117,22 @@ export class Sync {
         }
         localChanged = choice === 'local';
       }
-      if ((remoteChanged || link.review) && !localChanged) note = await this.notes.update(note,{event:remoteSchedule(row)});
-      if (link.readonly || link.imported && !localChanged && !memoChanged) return this.remember(link,note,row,this.snapshot(note,link));
+      if ((remoteChanged || link.review) && !localChanged) {
+        Object.assign(original,await this.notes.update(original,{event:remoteSchedule(row)}));
+        note = {...original,kind:'event'};
+      }
+      if (link.readonly) return this.remember(link,note,row,this.snapshot(note,link));
+      if (link.imported && !localChanged && !memoChanged) {
+        // An import publishes only the identifier, never the note's other fields.
+        const block = link.marker ?? properties('event',{},[],note.id);
+        const description = mergeMemo(row.description ?? '',link.marker ?? '',block);
+        if (!row.etag) throw new Conflict();
+        this.check();
+        const result = description === (row.description ?? '') ? row :
+          await this.api.call<Remote>(url,'PATCH',{description},row.etag);
+        link.marker = block;
+        return this.remember(link,note,result,this.snapshot(note,link));
+      }
       if (localChanged) {
         const before = remoteSchedule(row);
         const data = eventBody(s);
@@ -144,7 +163,7 @@ export class Sync {
     const key = event ? 'description' : 'notes';
     const memo = this.memo(note);
     const text = row[key] ?? '';
-    const merged = mergeMemo(text, link.imported ? '' : link.memo ?? '', memo);
+    const merged = mergeMemo(text, link.imported ? link.marker ?? '' : link.memo ?? '', memo);
     if (merged !== text) patch[key] = merged;
     this.check();
     if (!row.etag) throw new Conflict();
@@ -153,34 +172,108 @@ export class Sync {
     this.remember(link,note,result,memo);
   }
 
+  private async removeEvent(link:Link) {
+    if (!link.remote || !link.etag || link.readonly) throw new Conflict();
+    this.check();
+    try {
+      await this.api.call(itemPath(eventPath(this.state.calendar),link.remote),'DELETE',undefined,link.etag);
+    } catch (error) {
+      if (!(error instanceof HttpError && [404,410].includes(error.status))) throw error;
+    }
+    link.removed = true;
+    link.deleting = false;
+    link.conflict = false;
+    this.save();
+  }
+
   async run(pull:boolean, initial?:Awaited<ReturnType<typeof changes>>) {
     const state = this.state;
     const start = Date.now(), day = Math.floor(start/86400000);
     const events = pull ? initial ?? await changes(this.api,eventPath(state.calendar),
       state.windowDay === day ? state.token : undefined,start) : null;
-    const taskChanges = pull && Object.values(state.links).some(l=>l.kind==='task' && l.remote && !l.removed)
+    const notes = new Map<string,Note|null>();
+    for (const note of await this.notes.list()) notes.set(note.id, notes.has(note.id) ? null : note);
+    const recoverTasks = events?.full && Array.from(notes.values()).some(n=>n?.kind==='task' && !state.links[n.id]?.remote);
+    const taskChanges = pull && (recoverTasks || Object.values(state.links).some(l=>l.kind==='task' && !l.removed))
       ? await pages<Remote>(this.api,taskPath,{showCompleted:'true',showHidden:'true',showDeleted:'true',maxResults:'100',
-          ...(state.tasksSince ? {updatedMin:state.tasksSince} : {})}) : null;
+          ...(!recoverTasks && state.tasksSince ? {updatedMin:state.tasksSince} : {})}) : null;
     this.check();
     const eventRows = new Map(events?.rows.map(row=>[row.id,row]));
     const taskRows = new Map(taskChanges?.rows.map(row=>[row.id,row]));
-    const notes = new Map<string,Note|null>();
-    for (const note of await this.notes.list()) notes.set(note.id, notes.has(note.id) ? null : note);
+    // Resolve identifiers before importing or inserting. A copied marker is ambiguous.
+    const marked = new Map<string,Remote[]>();
+    for (const row of eventRows.values()) {
+      const key = identity(row.description)?.id;
+      if (!key || deleted(row)) continue;
+      const group = marked.get(key) ?? [];
+      group.push(row);
+      marked.set(key,group);
+    }
+    const blocked = new Set<string>();
+    // Incremental feeds cannot prove that a duplicate was removed.
+    if (events?.full) for (const link of Object.values(state.links)) link.ambiguous = false;
+    for (const row of taskRows.values()) {
+      const marker = identity(row.notes);
+      if (!marker || deleted(row)) continue;
+      const id = marker.id, note = notes.get(id);
+      if (note?.kind !== 'task') continue;
+      const link = state.links[id] ??= {kind:'task',label:note.title};
+      if (link.remote && link.remote !== row.id) {
+        blocked.add(id);
+        link.conflict = true;
+      } else if (!link.remote) {
+        link.remote = row.id;
+        link.memo = marker.block;
+        link.sending = false;
+      }
+    }
+    for (const [id,group] of marked) {
+      const note = notes.get(id);
+      const owner = state.links[id];
+      const existing = owner?.kind === 'task' ? owner.slot : owner;
+      const row = group[0];
+      if (group.length === 1 && existing?.remote && existing.remote !== row.id &&
+          eventRows.get(existing.remote)?.status === 'cancelled' && !existing.deleting) {
+        eventRows.delete(existing.remote);
+        existing.remote = row.id;
+      }
+      if (group.length > 1 || note === null || existing?.remote && existing.remote !== row.id) {
+        blocked.add(id);
+        if (owner) owner.ambiguous = owner.conflict = true;
+        for (const copy of group) eventRows.delete(copy.id);
+        continue;
+      }
+      if (owner && owner.kind !== note?.kind || !note || existing?.remote || !row.start || !row.end) continue;
+      if (note.kind === 'task' && (!note.fm.schedule_start || !note.fm.schedule_end)) {
+        eventRows.delete(row.id);
+        if (owner) owner.conflict = true;
+        blocked.add(id);
+        continue;
+      }
+      // No common baseline after losing state. Let the user choose if the values differ.
+      const link:Link = {kind:'event',label:note.title,remote:row.id,etag:row.etag,
+        readonly:locked(row),memo:identity(row.description)?.block};
+      if (note.kind === 'task') {
+        if (!owner) { eventRows.delete(row.id); continue; }
+        owner.slot = link;
+      } else state.links[id] = link;
+    }
     for (const [id,link] of Object.entries(state.links)) {
+      if (blocked.has(id) || link.ambiguous) continue;
       this.check();
       const event = link.kind === 'event', path = event ? eventPath(state.calendar) : taskPath;
       const incoming = (event ? eventRows : taskRows).get(link.remote ?? id);
       if (event) eventRows.delete(link.remote ?? id);
-      if (link.removed) continue;
+      const calendar = event ? link : link.slot;
+      const slotKey = link.slot?.remote ?? link.slot?.eventId ?? id;
+      const calendarRow = event ? incoming : eventRows.get(slotKey);
+      if (link.slot) eventRows.delete(slotKey);
+      if (link.removed && !link.slot) continue;
       const note = notes.get(id);
       try {
-        if (link.deleting && event && link.remote && link.etag && !link.readonly) {
-          try { await this.api.call(itemPath(path,link.remote),'DELETE',undefined,link.etag); }
-          catch (error) { if (!(error instanceof HttpError && [404,410].includes(error.status))) throw error; }
-          link.removed = true;
-          link.deleting = false;
-          link.conflict = false;
-          this.save();
+        if (calendar?.deleting) {
+          await this.removeEvent(calendar);
+          if (!event) link.removed = true;
           continue;
         }
         if (note === null || note && note.kind !== link.kind) throw new Conflict();
@@ -188,6 +281,33 @@ export class Sync {
           if (incoming || !link.remote) link.conflict = true;
           continue;
         }
+        if (!event) {
+          const scheduled = !!(note.fm.schedule_start || note.fm.schedule_end);
+          if (scheduled && (!link.slot || link.slot.removed)) {
+            link.slot = {kind:'event',label:note.title,eventId:link.slot ? crypto.randomUUID().replace(/-/g,'') : id};
+          }
+          const slot = link.slot;
+          if (slot && !slot.removed) {
+            const key = slot.remote ?? slot.eventId ?? id;
+            eventRows.delete(key);
+            const path = eventPath(state.calendar);
+            try {
+              if (!scheduled) {
+                if (slot.remote) await this.removeEvent(slot);
+                else slot.removed = true;
+              } else {
+                const row = calendarRow ?? (events?.full && slot.remote
+                  ? await this.api.call<Remote>(itemPath(path,key)) : undefined);
+                await this.reconcile(note,slot,row);
+              }
+            } catch (error) {
+              if (!(error instanceof Conflict || error instanceof HttpError && [404,409,410,412].includes(error.status))) throw error;
+              slot.conflict = true;
+              this.save();
+            }
+          }
+        }
+        if (link.removed) continue;
         // A bounded full reload omits deleted events. Check missing links individually.
         const verify = events?.full && !incoming && event && link.remote;
         let row = incoming;
@@ -211,12 +331,22 @@ export class Sync {
       const end = Date.parse(row.end.dateTime ?? row.end.date ?? '');
       const from = Date.parse(row.start.dateTime ?? row.start.date ?? '');
       if (end < start-30*86400000 || from > start+180*86400000) continue;
-      const id = crypto.randomUUID().replace(/-/g,'');
+      const marker = identity(row.description);
+      const id = marker?.id ?? crypto.randomUUID().replace(/-/g,'');
+      if (notes.has(id) || state.links[id]) continue;
       const note = await this.notes.importEvent(id,remoteSchedule(row));
       const link:Link = {kind:'event', label:note.title, readonly:locked(row), imported:true};
       state.links[id] = link;
-      // Pulling an existing appointment never edits its organizer's description.
+      link.marker = marker?.block;
       this.remember(link,note,row,this.snapshot(note,link));
+      if (!link.readonly && !marker) {
+        try { await this.reconcile(note,link,row); }
+        catch (error) {
+          if (!(error instanceof Conflict || error instanceof HttpError && error.status === 412)) throw error;
+          link.conflict = true;
+          this.save();
+        }
+      }
     }
     this.check();
     if (events) {

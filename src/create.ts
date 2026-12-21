@@ -51,6 +51,7 @@ export function renderCreatedNote(template: string, kind: 'task' | 'project', pr
   const tags = stringList(fm.tags);
   fm.tags = [...new Set([...tags.filter((t: string) => !['task','project','event'].includes(t.replace(/^#/,''))), kind])];
   Object.assign(fm, properties, { 'created at': day });
+  if (kind === 'task') fm.daylight_id = crypto.randomUUID().replace(/-/g,'');
   if (kind === 'task') recordWorkStatus(fm, 'todo');
   let body = expanded.slice(match[0].length);
   if (goal.trim()) {

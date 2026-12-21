@@ -155,7 +155,7 @@ export class DaylightStore {
       const kind = kinds[0];
       if (kind === 'event' && fm.google_deleted === true) return null;
       if(this.storage.kind(file.path)!==kind)return null;
-      const raw = typeof fm.status === 'string' ? fm.status.trim() : '';
+      const raw = kind !== 'event' && typeof fm.status === 'string' ? fm.status.trim() : '';
       const override = this.overrides.get(file.path);
       // Hold the result only while metadata still contains our previous value.
       // A later external edit must never be masked by a permanent UI override.
@@ -271,7 +271,7 @@ export class DaylightStore {
     if (valueKey !== previousKey) this.workOverrides.set(path, { sessions, taskStart, taskEnd, valueKey, previousKey });
   }
   async setStatus(item: Item, status: string) {
-    if (!isStatus(status)) throw new Error(t("状態を選択してください。"));
+    if (item.kind === 'event' || !isStatus(status)) throw new Error(t("状態を選択してください。"));
     await this.queue('__event_mutations__', () => this.queue(item.path, async () => {
       const order = item.kind === 'task' && item.status !== status ? await this.appendOrder(status, item.path) : null;
       const previousKey = this.workKey(itemSessions(item), item.taskStart ?? null, item.taskEnd ?? null);
@@ -379,12 +379,14 @@ export class DaylightStore {
     if (kind !== item.kind) throw new Error(t("ノートの種類が変わっています。詳細を開き直してください。"));
     return { path: item.path, kind, content };
   }
-  async deleteNote(snapshot: DeleteSnapshot) {
+  async deleteNote(snapshot: DeleteSnapshot, alsoGoogle = false) {
     await this.queue('__event_mutations__', () => this.queue(snapshot.path, async () => {
       const file = this.file(snapshot.path), content = await this.app.vault.read(file);
       if (content !== snapshot.content) throw new Error(t("ノートが更新されています。削除画面を開き直してください。"));
       if (this.deletionKind(content) !== snapshot.kind) throw new Error(t("ノートの種類が変わっています。"));
+      const deleted = alsoGoogle ? this.google?.markDelete(snapshot.path) : undefined;
       await this.app.fileManager.trashFile(file);
+      deleted?.();
       this.overrides.delete(snapshot.path); this.invalidate();
     }));
   }
@@ -518,7 +520,6 @@ export class DaylightStore {
     const start = format(fm.schedule_start), end = format(fm.schedule_end), allDay = fm.all_day === true;
     return { path, content, notes: notesText(content), projectLabel: link?.[2] || resolved?.basename || rawProject,
       input: { title: titleFor(file.basename,'event'), allDay, ...(allDay ? allDayDates(start, end) : { start, end }),
-        status: typeof fm.status === 'string' ? fm.status : '',
         projectPath: linkedProject?.path || (rawProject ? KEEP_PROJECT : ''), memo: '',
         reminderMinutes: readReminderMinutes(fm.reminder_minutes), remindersEnabled: fm.reminders_enabled !== false } };
   }

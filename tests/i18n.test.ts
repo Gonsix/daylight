@@ -56,7 +56,7 @@ test('language changes notify subscribers and update status/property labels', ()
 
 test('language does not change the note format, custom properties, or user content', () => {
   const template = '---\n{"tags":["task"],"custom":"日本語"}\n---\n\n## Notes\n\n## 派生タスク(Child Tasks)\n';
-  const render = () => renderCreatedNote(template, 'task', {status:'todo',target_date:'2026-11-13'}, '日本語のメモ', '2026-11-13', {parse:JSON.parse,stringify:JSON.stringify});
+  const render = () => renderCreatedNote(template, 'task', {status:'todo',target_date:'2026-11-13'}, '日本語のメモ', '2026-11-13', {parse:JSON.parse,stringify:JSON.stringify}).replace(/"daylight_id":"[a-f0-9]{32}"/,'"daylight_id":"ID"');
   setLanguage('ja'); const japanese = render();
   for (const language of LANGUAGES) {
     setLanguage(language);

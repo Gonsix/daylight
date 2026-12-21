@@ -26,7 +26,7 @@ const compiled = build({loader:{'.md':'text'}, entryPoints: [path.resolve('src/s
 async function fixture() {
   const module = { exports: {} as any };
   const require = createRequire(path.join(process.cwd(), 'package.json'));
-  vm.runInNewContext((await compiled).outputFiles[0].text, { module, exports: module.exports, window: {setTimeout,clearTimeout},
+  vm.runInNewContext((await compiled).outputFiles[0].text, { module, crypto, exports: module.exports, window: {setTimeout,clearTimeout},
     require: (id: string) => id === './i18n' ? i18n : id === 'obsidian' ? { TFile: File, TFolder: Folder,
       parseYaml: (source:string) => source.trim().startsWith('{') ? JSON.parse(source) : ({ tags:['event'],status:'todo','created at':'','last updated':null }),
       stringifyYaml: JSON.stringify,
@@ -164,6 +164,7 @@ test('new events use the template, canonical project links and minute precision'
   assert.equal(file.path,'Daylight/Events/研究ミーティング 2026-11-06.md');
   const data=fm.get(file.path);assert.equal(data.project,'[[Daylight/Projects/P]]');assert.equal(data.target_date,'2026-11-06');
   assert.equal(data.schedule_start,'2026-11-06T09:03:00');assert.equal(data.schedule_end,'2026-11-06T10:17:00');
+  assert.match(data.daylight_id,/^[a-f0-9]{32}$/);assert.equal(data.status,undefined);
   assert.deepEqual(Array.from(data.tags),['event']);assert.ok(!bodies.get(file.path)!.includes('## URL'));assert.ok(bodies.get(file.path)!.includes('準備する'));
 });
 test('all-day events persist local midnight boundaries and can switch back to timed events', async () => {
@@ -212,7 +213,7 @@ test('existing event edits update exact minute values and preserve body, unknown
   assert.equal(snapshot.input.projectPath,'Daylight/Projects/P.md');assert.ok(snapshot.notes.includes('existing memo'));
   await store.updateEvent(snapshot,{...snapshot.input,start:'2026-11-06T11:07',end:'2026-11-06T12:29',status:'on_going',projectPath:'',memo:'new memo'});
   const data=fm.get(file.path);assert.equal(data.schedule_start,'2026-11-06T11:07:00');assert.equal(data.schedule_end,'2026-11-06T12:29:00');
-  assert.equal(data.status,'on_going');assert.equal(data.project,null);assert.equal(data.custom,'keep');assert.equal(data['created at'],created);
+  assert.equal(data.status,undefined);assert.equal(data.project,null);assert.equal(data.custom,'keep');assert.equal(data['created at'],created);
   assert.ok(bodies.get(file.path)!.includes('existing memo'));assert.ok(bodies.get(file.path)!.includes('new memo'));assert.ok(bodies.get(file.path)!.includes('## URL'));assert.equal(renames.length,0);
 });
 test('date/title edits use FileManager rename and choose a non-colliding name', async () => {
@@ -229,7 +230,7 @@ test('update/delete reject stale snapshots instead of losing another edit', asyn
   await store.memo(file.path,'another edit');const content=bodies.get(file.path);
   await assert.rejects(()=>store.updateEvent(snapshot,{...snapshot.input,status:'done'}),/更新されています/);
   await assert.rejects(()=>store.deleteEvent(snapshot),/更新されています/);
-  assert.equal(fm.get(file.path).status,'todo');assert.equal(bodies.get(file.path),content);assert.equal(trashed.size,0);
+  assert.equal(fm.get(file.path).status,undefined);assert.equal(bodies.get(file.path),content);assert.equal(trashed.size,0);
 });
 test('event deletion uses trash, and the full original content remains recoverable', async () => {
   const {store,files,bodies,trashed}=await fixture();const file=await store.createEvent(eventInput);const snapshot=await store.loadEvent(file.path);
@@ -247,7 +248,7 @@ test('unresolved existing project links are preserved unless explicitly changed'
   await app.fileManager.processFrontMatter(file,x=>{x.project='[[Unresolved]]';});
   const snapshot=await store.loadEvent(file.path);
   await store.updateEvent(snapshot,{...snapshot.input,status:'on_hold'});
-  assert.equal(fm.get(file.path).project,'[[Unresolved]]');assert.equal(fm.get(file.path).status,'on_hold');
+  assert.equal(fm.get(file.path).project,'[[Unresolved]]');assert.equal(fm.get(file.path).status,undefined);
 });
 test('task sidebar updates period, due and additional typed properties while preserving child notes', async()=>{
   const {store,task,fm,bodies}=await fixture();const snapshot=await store.loadTask(task.path);
@@ -309,6 +310,7 @@ test('task creation uses frontmatter-only defaults and appends only an entered m
   const file = await store.createTask({...taskInput,parentPath:task.path,start:'2026-11-08T10:01',end:'2026-11-08T11:02',due:'2026-11-10T18:00'});
   assert.equal(file.path,'Daylight/Tasks/追加タスク 2026-11-08.md');
   const props = fm.get(file.path), body = bodies.get(file.path)!;
+  assert.match(props.daylight_id,/^[a-f0-9]{32}$/);
   assert.equal(props.tags.includes('task'),true); assert.equal(props.tags.includes('event'),false);
   assert.equal(props.project,'[[Daylight/Projects/P]]'); assert.equal(props.parent_task,'[[Daylight/Tasks/Task 2026-11-06]]');
   assert.equal(props.schedule_start,'2026-11-08T10:01:00'); assert.equal(props.schedule_end,'2026-11-08T11:02:00');

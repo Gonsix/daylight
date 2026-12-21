@@ -162,9 +162,10 @@ for (const mode of ['desktop','bundled-id-only','personal','desktop-with-mobile-
   assert.equal(details?.open,false,'sync settings collapse once syncing');
   const note = files[0];
   assert.match(note.path,/Planning launch /);
-  note.text=note.text.replace('todo','done')+'Private notes\n';
+  assert.doesNotMatch(note.text,/"status"/);
+  note.text+='Private notes\n';
   await click('Sync now');
-  assert.match(event.description,/^Human\n\n\[Daylight\]\nstatus: done/);
+  assert.match(event.description,/^Human\n\n\[Daylight\]\ndaylight-id: [a-f0-9]{32}/);
   assert.doesNotMatch(event.description,/Private notes/);
   event.summary='Renamed';
   await click('Sync now');
