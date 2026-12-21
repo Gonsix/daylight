@@ -635,6 +635,15 @@ test('project card clicks filter tasks without opening sidebar, Escape clears de
     { path: 'notes/T1.md', title: '研究タスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: 'notes/P1.md', projectLabel: '研究', archived: false },
     { path: 'notes/T2.md', title: '開発タスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: 'notes/P2.md', projectLabel: '開発', archived: false },
   ];
+  for (const [index, project] of [rows[0], rows[1], null].entries()) {
+    for (const allDay of [false, true]) {
+      const title = (project?.title ?? '未分類') + (allDay ? '終日' : '会議');
+      rows.push({ ...rows[2], kind: 'event', status: '', path: title + '.md', title, allDay,
+        projectPath: project?.path ?? null, projectLabel: project?.title ?? '',
+        start: dateTime(allDay ? '2026-11-06T00:00' : `2026-11-06T1${index}:00`),
+        end: dateTime(allDay ? '2026-11-07T00:00' : `2026-11-06T1${index + 1}:00`) });
+    }
+  }
   const opened: { path: string; background?: boolean }[] = [];
   const store = {
     subscribe: () => () => {},
@@ -668,6 +677,16 @@ test('project card clicks filter tasks without opening sidebar, Escape clears de
   assert.ok(appEl().textContent.includes('開発タスク'));
 
   // Clicking the project card body (outside buttons/select) selects the project instead of opening details.
+  const checkEvents = (selected: boolean) => {
+    const events = container.querySelectorAll('.daylight-slot-event');
+    assert.equal(events.length, 6);
+    for (const event of events) {
+      assert.equal(event.style['--daylight-state'], 'var(--daylight-status-on-going)');
+      assert.equal(event.matches('.is-project-match'), selected && event.textContent.includes('研究'));
+    }
+    assert.equal(container.querySelectorAll('.is-project-match').length, selected ? 2 : 0);
+  };
+  checkEvents(false);
   const researchCard = container.querySelectorAll('.daylight-project')[0];
   researchCard.dispatch('click');
   await flush();
@@ -675,6 +694,7 @@ test('project card clicks filter tasks without opening sidebar, Escape clears de
   assert.equal(container.querySelector('.daylight-detail'), null);
   assert.ok(container.querySelector('.daylight-filter-chip')?.textContent.includes('研究'));
   assert.ok(appEl().textContent.includes('研究タスク'));
+  checkEvents(true);
   assert.ok(!appEl().textContent.includes('開発タスク'));
 
   // Cmd/Ctrl+click on the project card opens the note in the background without toggling selection or opening details.
@@ -689,6 +709,7 @@ test('project card clicks filter tasks without opening sidebar, Escape clears de
   container.querySelectorAll('.daylight-project')[0].dispatch('click');
   await flush();
   assert.equal(container.querySelector('.daylight-filter-chip'), null);
+  checkEvents(false);
   assert.ok(appEl().textContent.includes('開発タスク'));
 
   // Select project, open a task card while focus is on an external Obsidian pane, then press Escape twice.

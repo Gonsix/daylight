@@ -41,8 +41,11 @@ const STATUS_VAR: Record<Status, string> = {
   cancelled: 'var(--daylight-status-cancelled)',
 };
 const stateColor = (item: Item) => ({
-  '--daylight-state': item.kind === 'event' ? 'var(--daylight-status-todo)' : isStatus(item.status) ? STATUS_VAR[item.status] : 'var(--daylight-status-unknown)',
+  '--daylight-state': item.kind === 'event' ? STATUS_VAR.on_going : isStatus(item.status) ? STATUS_VAR[item.status] : 'var(--daylight-status-unknown)',
 } as CSSProperties);
+function projectHighlight(item: Item, project: string | null) {
+  return project && item.kind === 'event' && item.projectPath === project ? ' is-project-match' : '';
+}
 function StatusSelect({ item, store }: { item: Item; store: DaylightStore }) {
   useLanguage();
   const [busy, setBusy] = useState(false);
@@ -97,7 +100,7 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
     {!!allDay.length && <div className="daylight-all-day">
       <span>{t("終日")}</span>
       <div className="daylight-all-day-events">
-        {allDay.map(item => <button key={item.path} className="daylight-slot daylight-slot-event" style={stateColor(item)}
+        {allDay.map(item => <button key={item.path} className={`daylight-slot daylight-slot-event${projectHighlight(item, projectPath)}`} style={stateColor(item)}
           title={[item.title, t("終日"), item.projectLabel].filter(Boolean).join(' · ')} onClick={e => onSelect(item.path, e)}>
           <span className="daylight-slot-heading"><Icon name="event" size={13} /><strong>{item.title}</strong></span>
         </button>)}
@@ -108,7 +111,7 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
         {Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i).map(hour =>
           <div className="daylight-hour" key={hour} style={{ top: (hour - firstHour) * 60 }}><time>{String(hour).padStart(2, '0')}:00</time><span /></div>)}
         <TimeSelection key={day} day={day} scroller={scroller} onConfirm={range => openEventModal(store,range,projectPath)}>
-          {slots.map((slot, idx) => <article key={`${slot.item.path}:${slot.source}:${slot.from}:${idx}`} className={`daylight-slot daylight-slot-${slot.item.kind}${slot.source === 'actual' ? ' daylight-slot-actual' : ''}${slot.running ? ' is-running' : ''}`} style={{
+          {slots.map((slot, idx) => <article key={`${slot.item.path}:${slot.source}:${slot.from}:${idx}`} className={`daylight-slot daylight-slot-${slot.item.kind}${projectHighlight(slot.item, projectPath)}${slot.source === 'actual' ? ' daylight-slot-actual' : ''}${slot.running ? ' is-running' : ''}`} style={{
             ...stateColor(slot.item), top: slot.start - start, height: Math.min(total - (slot.start - start), Math.max(slot.source === 'actual' ? 2 : 26, slot.end - slot.start)),
             left: `${slot.column * 100 / slot.columns}%`, width: `calc(${100 / slot.columns}% - 5px)`,
           }} title={`${slot.item.title} · ${slot.source === 'actual' ? t("実績") : t("予定")} ${timeLabel(slot.from)}–${slot.running ? t("実行中") : timeLabel(slot.to)}${slot.item.projectLabel ? ' · ' + slot.item.projectLabel : ''}`} onClick={e => {
@@ -339,7 +342,7 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
     escapeRef.current = () => escapeAction.current();
     return () => { escapeRef.current = null; };
   }, [escapeRef]);
-  const scoped = useMemo(() => items.filter(i => !project || i.kind === 'project' || i.projectPath === project), [items, project]);
+  const scoped = useMemo(() => items.filter(i => !project || i.kind !== 'task' || i.projectPath === project), [items, project]);
   const boardTasks = useMemo(() => kanbanTasks(scoped,day,tab),[scoped,day,tab]);
   const projects = items.filter(i => i.kind === 'project' && !i.archived && isActive(i));
   const projectCounts = useMemo(() => {
@@ -377,7 +380,7 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
           <Kanban items={boardTasks} allItems={items} store={store} onSelect={select} revision={revision} onDelete={item => openDeleteNoteModal(store,item,() => { if (selected === item.path) close(); })} onAddTask={status=>openTaskModal(store,tab === 'unscheduled' ? '' : day,project ?? '',status)} />
         </section>
         {invalid.length > 0 && <section className="daylight-panel daylight-unscheduled"><div className="daylight-section-head"><h2>{t("日時の確認")}</h2><span className="daylight-count">{invalid.length}</span></div>
-          {invalid.map(i => <button key={i.path} className="daylight-schedule-warning" onClick={e => select(i.path, e)}><Icon name={i.kind} /><span>{i.title}</span></button>)}</section>}
+          {invalid.map(i => <button key={i.path} className={`daylight-schedule-warning${projectHighlight(i, project)}`} onClick={e => select(i.path, e)}><Icon name={i.kind} /><span>{i.title}</span></button>)}</section>}
         <section className="daylight-panel daylight-projects"><div className="daylight-section-head"><h2>{t("プロジェクト")}</h2><span className="daylight-count">{projects.length}</span><button className="daylight-icon-button daylight-add-item" aria-label={t("プロジェクトを追加")} title={t("プロジェクトを追加")} onClick={() => openProjectModal(store)}>＋</button></div>
           <div className="daylight-project-grid">{projects.map(p => {
             const count = projectCounts.get(p.path) ?? 0;
