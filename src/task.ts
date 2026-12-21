@@ -6,7 +6,7 @@ import { YamlAdapter } from './event';
 
 export interface TaskSnapshot { path: string; title?: string; properties: Record<string, unknown>; types: Record<string,string>; }
 export type PropertyChanges = Record<string, unknown>;
-export const TASK_FIELDS = ['status','project','target_date','due','parent_task','task_sessions','completed at'];
+export const TASK_FIELDS = ['status','project','parent_task','target_date','due','task_sessions','completed at'];
 export const retiredTaskFields = ['schedule_start','schedule_end','all_day','timezone'];
 export const legacyWorkFields = ['task_start','task_end'];
 export const PROPERTY_LABELS: Record<string,string> = {

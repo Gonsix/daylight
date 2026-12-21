@@ -11,7 +11,10 @@ import { validateTitle } from './create';
 type SessionRow = SessionDraft & { id: number };
 export type TaskSaveRef = { current: (() => Promise<string | null>) | null };
 
-const internalFields = new Set(['sort_order', 'daylight_id', ...legacyWorkFields, ...retiredTaskFields]);
+const hiddenFields = new Set([
+  'sort_order', 'daylight_id', 'created at', 'last updated', 'created', 'updated', 'tags', 'aliases',
+  ...legacyWorkFields, ...retiredTaskFields,
+]);
 
 export function TaskProperties({ item, store, revision, onSaved, actions, memoSection, initialSnapshot, saveRef }: { item:Item; store:DaylightStore; revision:number; onSaved:(path:string)=>void; actions?:React.ReactNode; memoSection?:React.ReactNode; initialSnapshot?:TaskSnapshot; saveRef?:TaskSaveRef }) {
   useLanguage();
@@ -50,7 +53,7 @@ export function TaskProperties({ item, store, revision, onSaved, actions, memoSe
   };
   if(!snapshot)return <div className="daylight-task-properties"><p className={error?'daylight-error':'daylight-property-loading'}>{error||t("読み込み中…")}</p></div>;
   const keys=Array.from(new Set([...TASK_FIELDS,...Object.keys(snapshot.properties),...Object.keys(changes)]));
-  const extraKeys=keys.filter(key=>!TASK_FIELDS.includes(key) && !internalFields.has(key));
+  const extraKeys=keys.filter(key=>!TASK_FIELDS.includes(key) && !hiddenFields.has(key.toLowerCase()));
   const originalTitle=snapshot.title??item.title;
   const titleChanged=title.trim()!==originalTitle;
   const hasChanges=Boolean(Object.keys(changes).length||sessionsDirty||titleChanged);
@@ -150,12 +153,12 @@ export function TaskProperties({ item, store, revision, onSaved, actions, memoSe
         <input type="text" maxLength={120} aria-label={t("タイトル")} placeholder={t("タスクのタイトル")} value={title}
           onChange={e=>{dirty.current=true;setTitle(e.currentTarget.value);setError('');}} />
       </label>
-      {TASK_FIELDS.map(key => key === 'project' ? <React.Fragment key={key}>{field(key)}{memoSection}</React.Fragment> : field(key))}
+      {TASK_FIELDS.map(key => key === 'parent_task' ? <React.Fragment key={key}>{field(key)}{memoSection}</React.Fragment> : field(key))}
       {extraKeys.length > 0 && <div className="daylight-extra-properties">{extraKeys.map(field)}</div>}
       {adding?<div className="daylight-new-property">
         <input autoFocus aria-label={t("新しいプロパティ名")} placeholder={t("プロパティ名")} value={name} onChange={e=>setName(e.currentTarget.value)} />
         <select aria-label={t("新しいプロパティの種類")} value={newType} onChange={e=>setNewType(e.currentTarget.value)}>{[['text',t("テキスト")],['number',t("数値")],['boolean',t("チェック")],['date',t("日付")],['datetime',t("日時")],['list',t("リスト")],['yaml',t("構造化データ")]].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
-        <button type="button" onClick={()=>{const key=name.trim();if(!key||internalFields.has(key)||keys.includes(key)||/[\r\n\0]/.test(key)){setError(t("重複しないプロパティ名を入力してください。"));return;}setTypes(prev=>({...prev,[key]:newType==='boolean'?'checkbox':newType}));change(key,newType==='yaml'?{}:newType==='list'?[]:null);setAdding(false);setName('');}}>{t("追加")}</button>
+        <button type="button" onClick={()=>{const key=name.trim();if(!key||hiddenFields.has(key.toLowerCase())||keys.includes(key)||/[\r\n\0]/.test(key)){setError(t("重複しないプロパティ名を入力してください。"));return;}setTypes(prev=>({...prev,[key]:newType==='boolean'?'checkbox':newType}));change(key,newType==='yaml'?{}:newType==='list'?[]:null);setAdding(false);setName('');}}>{t("追加")}</button>
         <button type="button" onClick={()=>setAdding(false)}>×</button>
       </div>:<button type="button" className="daylight-add-property" onClick={()=>setAdding(true)}>{t("＋ プロパティ")}</button>}
       {error&&<p className="daylight-error" role="alert">{error}</p>}

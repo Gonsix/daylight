@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- The task sidebar now shows Parent task directly below Project, followed by Notes.
+- The sidebar hides creation and update dates, tags, and aliases. These properties remain in your Markdown notes.
+
 ## 0.6.2
 
 - Tasks now use the target date without start or end times. Linked tasks with a target date appear as all-day tasks in Google Calendar when the Tasks calendar is visible. Changes to the title and date sync both ways through Google Tasks.

@@ -183,11 +183,13 @@ test('TaskProperties places project directly under status and renders structured
   const multiHtml = renderToStaticMarkup(React.createElement(module.exports.TaskProperties,{
     item, store, revision:1, onSaved:()=>{},
     initialSnapshot:{path:item.path,types:{},properties:{
-      tags:['task'], status:'on_going', project:'[[notes/P]]', sort_order:42, daylight_id:'hidden-id', schedule_start:null, schedule_end:null, priority:3,
+      tags:['task'], status:'on_going', project:'[[notes/P]]', sort_order:42, daylight_id:'hidden-id',
+      aliases:['hidden-alias'], 'created at':'2026-11-01', 'last updated':'2026-11-02', schedule_start:null, schedule_end:null, priority:3,
       task_sessions:['2026-11-09T09:00:00..2026-11-09T09:30:00','2026-11-09T13:30:00..'],
     }},
   }));
   assert.doesNotMatch(multiHtml, /sort_order|daylight_id|hidden-id|schedule_start|schedule_end|aria-label="(開始|終了)"/);
+  assert.doesNotMatch(multiHtml, /hidden-alias|aria-label="(作成日|更新日時|タグ|別名)"/);
   assert.match(multiHtml, /aria-label="priority"/);
   const titleIdx = multiHtml.indexOf('aria-label="タイトル"');
   const statusIdx = multiHtml.indexOf('aria-label="状態"');
@@ -1073,7 +1075,7 @@ test('Command+Enter saves open detail sidebar sequentially across properties and
   assert.equal(doc.activeElement?.localName, 'h2');
 
   const detail = container.querySelector('.daylight-detail')!;
-  assert.match(detail.textContent, /プロパティ[\s\S]*プロジェクト[\s\S]*メモ[\s\S]*完了日時/);
+  assert.match(detail.textContent, /プロパティ[\s\S]*プロジェクト[\s\S]*親タスク[\s\S]*メモ[\s\S]*予定日[\s\S]*完了日時/);
 
   // Edit title only (without focusing inside the form), then save via Command+Enter handler.
   const titleInput = container.querySelector('[aria-label="タイトル"]')!;
