@@ -204,7 +204,7 @@ export class GoogleController {
     if (!pull && (before !== this.config.last || issues !== this.issues())) this.refresh?.();
   }
   private issues() {
-    return Object.values(this.config.links).flatMap(l=>l.slot ? [l,l.slot] : [l]).filter(link=>link.conflict || link.sending).map(link=>link.label).join(' · ');
+    return Object.values(this.config.links).filter(link=>link.conflict || link.sending).map(link=>link.label).join(' · ');
   }
   hide() { this.refresh = undefined; }
   private desktopApp() {
@@ -311,7 +311,7 @@ export class GoogleController {
   }
   private calendarLink(path:string) {
     const link = this.config.links[this.vault.id(path)];
-    return link?.kind === 'task' ? link.slot : link;
+    return link?.kind === 'event' ? link : undefined;
   }
   canDelete(path:string) {
     const link = this.calendarLink(path);
@@ -360,7 +360,7 @@ export class GoogleController {
     const status = this.status();
     const badge = row(status.name,status.desc);
     badge.settingEl.addClass?.('daylight-google-status','is-'+status.state);
-    setting.setDesc(t("予定とタスクの作業予定を同期します。編集可能な予定の説明欄にDaylight IDを追記します。接続はVaultごとに1台で行ってください。"));
+    setting.setDesc(t("予定とタスクを同期します。編集可能な予定の説明欄にDaylight IDを追記します。接続はVaultごとに1台で行ってください。"));
     if (this.login) {
       button(setting,label('Cancel','キャンセル'),()=>this.login?.cancel());
       button(setting,label('Copy link','リンクをコピー'),()=>{
@@ -446,7 +446,7 @@ export class GoogleController {
       });
       button(frequency,label('Sync now','今すぐ同期'),()=>{void this.run(true);});
       row(label('Send new events','新規予定を送信')).addToggle(b=>b.setValue(c.autoEvent).onChange(v=>{c.autoEvent=v;this.save();}));
-      row(t("新規タスクをTasksに、作業予定をカレンダーに送信")).addToggle(b=>b.setValue(c.autoTask).onChange(v=>{c.autoTask=v;this.save();}));
+      row(t("新規タスクをGoogle Tasksに送信（予定日があれば終日タスクとして表示）")).addToggle(b=>b.setValue(c.autoTask).onChange(v=>{c.autoTask=v;this.save();}));
       let selected = '';
       const existing = row(label('Send one existing note','既存ノートを個別に送信'));
       existing.addDropdown(d=>{
@@ -461,7 +461,7 @@ export class GoogleController {
       });
       const issues = this.issues();
       if (issues) row(label('Review changes in Google and Daylight','GoogleとDaylightで変更内容を確認'),issues);
-      for (const link of Object.values(c.links).flatMap(l=>l.slot ? [l,l.slot] : [l])) {
+      for (const link of Object.values(c.links)) {
         if (!link.conflict || !link.review) continue;
         const review = link.review;
         const format = (s:Schedule) => [s.title,s.start,'–',s.end].join(' ');

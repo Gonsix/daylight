@@ -18,7 +18,8 @@ const oldTaskTemplate = [
 ].join('\n');
 function isOldTaskTemplate(content:string) {
   const text = content.replace(/\r\n/g,'\n').trimEnd();
-  return text === oldTaskTemplate || text === oldTaskTemplate.replace('daylight_id:\n','');
+  const timedTemplate = taskTemplate.replace(/\r\n/g,'\n').trimEnd().replace('due:\n','due:\nschedule_start:\nschedule_end:\n');
+  return text === timedTemplate || text === oldTaskTemplate || text === oldTaskTemplate.replace('daylight_id:\n','');
 }
 
 export function storageRoot(value: string): string {

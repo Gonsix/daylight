@@ -4,14 +4,14 @@ import React, { useEffect, useRef, useState } from 'preact/compat';
 import { parseYaml, stringifyYaml } from 'obsidian';
 import { DaylightStore } from './store';
 import { dateTime, dateValue, formatDuration, isStatus, Item, STATUS } from './model';
-import { legacyWorkFields, localDateTime, PROPERTY_LABELS, PropertyChanges, propertyType, serializeSessionDrafts, SessionDraft, sessionDraftDuration, sessionDraftsFromProperties, TASK_FIELDS, TaskSnapshot } from './task';
+import { legacyWorkFields, retiredTaskFields, localDateTime, PROPERTY_LABELS, PropertyChanges, propertyType, serializeSessionDrafts, SessionDraft, sessionDraftDuration, sessionDraftsFromProperties, TASK_FIELDS, TaskSnapshot } from './task';
 import { submitOnCommandEnter } from './shortcuts';
 import { validateTitle } from './create';
 
 type SessionRow = SessionDraft & { id: number };
 export type TaskSaveRef = { current: (() => Promise<string | null>) | null };
 
-const internalFields = new Set(['sort_order', 'daylight_id', ...legacyWorkFields]);
+const internalFields = new Set(['sort_order', 'daylight_id', ...legacyWorkFields, ...retiredTaskFields]);
 
 export function TaskProperties({ item, store, revision, onSaved, actions, memoSection, initialSnapshot, saveRef }: { item:Item; store:DaylightStore; revision:number; onSaved:(path:string)=>void; actions?:React.ReactNode; memoSection?:React.ReactNode; initialSnapshot?:TaskSnapshot; saveRef?:TaskSaveRef }) {
   useLanguage();

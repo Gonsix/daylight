@@ -5,7 +5,7 @@ import { dayKey, titleFor } from '../model';
 import { migrateWorkFields, recordWorkStatus } from '../execution';
 import type { DaylightStore } from '../store';
 import { Conflict, type Fields, type Kind, type Schedule, safeName } from './properties';
-import type { Notes, Note } from './sync';
+import type { Notes, Note, NoteEdit } from './sync';
 
 const yaml = {parse:parseYaml,stringify:stringifyYaml};
 function fields(s:Schedule) {
@@ -78,7 +78,7 @@ export class VaultNotes implements Notes {
     return {id,kind:'event',title,path,fm};
   }
 
-  async update(note:Note, edit:{event?:Schedule; completed?:number; removed?:boolean}) {
+  async update(note:Note, edit:NoteEdit) {
     const file = this.app.vault.getAbstractFileByPath(note.path);
     if (!(file instanceof TFile)) throw new Conflict();
     const fm = {...note.fm};
@@ -89,20 +89,21 @@ export class VaultNotes implements Notes {
       title = safeName(edit.event.title);
       Object.assign(fm,fields(edit.event));
     }
+    if (edit.task) {
+      if (edit.task.title !== title) title = safeName(edit.task.title);
+      fm.target_date = edit.task.targetDate;
+    }
     if (edit.completed !== undefined) {
       fm.status = 'done';
       try { recordWorkStatus(fm,note.fm.status,edit.completed); } catch { throw new Conflict(); }
     }
-    if (edit.removed && note.kind === 'task') {
-      fm.schedule_start = fm.schedule_end = null;
-      delete fm.all_day;
-      delete fm.timezone;
-    } else if (edit.removed) {
+    if (edit.removed) {
       fm.google_deleted = true;
       fm.reminders_enabled = false;
     }
     await this.store.withGoogleWrite(async () => {
-      const dest = edit.event ? this.destination(title,edit.event.start.slice(0,10),file.path,note.kind) : file.path;
+      const day = edit.task ? edit.task.targetDate ?? 'TBD' : edit.event?.start.slice(0,10);
+      const dest = day ? this.destination(title,day,file.path,note.kind) : file.path;
       let previous = '';
       const written = await this.app.vault.process(file,latest => {
         const doc = documentFor(note.kind)(latest,yaml);

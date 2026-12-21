@@ -6,7 +6,7 @@ export type Kind = 'task' | 'event';
 export class Conflict extends Error {}
 export const common = ['project', 'status', 'target_date', 'schedule_start', 'schedule_end'];
 export const keys = {
-  task: [...common, 'parent_task', 'due', 'completed at'],
+  task: ['project', 'status', 'target_date', 'parent_task', 'due', 'completed at'],
   event: [...common.filter(key=>key !== 'status'), 'all_day', 'timezone', 'reminders_enabled', 'reminder_minutes'],
 };
 

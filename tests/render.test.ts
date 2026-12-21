@@ -60,7 +60,8 @@ test('task and project composers render the appropriate fields with Command+Ente
   vm.runInNewContext(result.outputFiles[0].text,{module,exports:module.exports,require:(id:string)=>id==='./i18n'?i18n:id==='obsidian'?{Notice:class{},Modal:class{}}:uiRequire(id,require),console,Intl,Date});
   const store={items:()=>[]};
   const task=renderToStaticMarkup(React.createElement(module.exports.CreateForm,{store,kind:'task',day:'2026-11-08',close:()=>{}}));
-  for(const label of ['予定日（空欄で未定）','開始','終了','締切','親タスク','作成','キャンセル']) assert.ok(task.includes(label),label);
+  for(const label of ['予定日（空欄で未定）','締切','親タスク','作成','キャンセル']) assert.ok(task.includes(label),label);
+  assert.doesNotMatch(task,/>開始<|>終了</);
   assert.ok(task.includes('value="2026-11-08"')); assert.ok(task.includes('aria-keyshortcuts="Meta+Enter"'));
   const project=renderToStaticMarkup(React.createElement(module.exports.CreateForm,{store,kind:'project',close:()=>{}}));
   for(const label of ['親プロジェクト','作業場所','ゴール','メモ']) assert.ok(project.includes(label),label);
@@ -182,11 +183,11 @@ test('TaskProperties places project directly under status and renders structured
   const multiHtml = renderToStaticMarkup(React.createElement(module.exports.TaskProperties,{
     item, store, revision:1, onSaved:()=>{},
     initialSnapshot:{path:item.path,types:{},properties:{
-      tags:['task'], status:'on_going', project:'[[notes/P]]', sort_order:42, daylight_id:'hidden-id', priority:3,
+      tags:['task'], status:'on_going', project:'[[notes/P]]', sort_order:42, daylight_id:'hidden-id', schedule_start:null, schedule_end:null, priority:3,
       task_sessions:['2026-11-09T09:00:00..2026-11-09T09:30:00','2026-11-09T13:30:00..'],
     }},
   }));
-  assert.doesNotMatch(multiHtml, /sort_order|daylight_id|hidden-id/);
+  assert.doesNotMatch(multiHtml, /sort_order|daylight_id|hidden-id|schedule_start|schedule_end|aria-label="(開始|終了)"/);
   assert.match(multiHtml, /aria-label="priority"/);
   const titleIdx = multiHtml.indexOf('aria-label="タイトル"');
   const statusIdx = multiHtml.indexOf('aria-label="状態"');

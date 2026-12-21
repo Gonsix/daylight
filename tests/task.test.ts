@@ -15,11 +15,11 @@ test('task properties preserve numbers, false, lists, nested values, null and ex
   assert.equal(read.fm.score,0);assert.equal(read.fm.flag,false);assert.deepEqual(read.fm.list,['b','c']);
   assert.deepEqual(read.fm.config,{nested:[2,false]});assert.equal(read.body,body);assert.equal(read.fm['created at'],'2026-11-06');
 });
-test('due and scheduled period are independent of the optional target date',()=>{
+test('due stays independent of the target date and legacy schedules are ignored',()=>{
   const result=mergeTaskProperties(content(),snapshot,{due:'2026-11-08T12:07',schedule_start:'2026-11-07T09:03',schedule_end:'2026-11-07T10:09'},yaml);
   assert.equal(result.properties.target_date,null);assert.equal(result.properties.due,'2026-11-08T12:07:00');
-  assert.equal(result.properties.schedule_start,'2026-11-07T09:03:00');
-  assert.throws(()=>mergeTaskProperties(content(),snapshot,{schedule_start:'2026-11-07T10:00',schedule_end:'2026-11-07T09:00'},yaml),/終了日時/);
+  assert.equal(result.properties.schedule_start,null);
+  assert.equal(result.properties.schedule_end,null);
   assert.throws(()=>mergeTaskProperties(content(),snapshot,{due:'2026-11-08'},yaml),/日付と時刻/);
 });
 test('same-field conflicts are refused, while other properties and newly appended body text are merged',()=>{

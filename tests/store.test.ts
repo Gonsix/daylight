@@ -76,12 +76,12 @@ async function fixture() {
   const store = new module.exports.DaylightStore(app, { registerEvent() {}, register() {} });
   return { store, fm, bodies, task, project, files, app, trashed, renames, templates, events, cachedReads };
 }
-test('frontmatter kinds, project resolution, scheduled tasks and scope', async () => {
+test('frontmatter kinds, project resolution, date-only tasks and scope', async () => {
   const {store, task, project}=await fixture();
   const items=store.items(); assert.equal(items.length,2);
   const row=items.find((i:any)=>i.path===task.path);
   assert.equal(row.kind,'task'); assert.equal(row.projectPath,project.path);
-  assert.equal(row.end-row.start,3600000);
+  assert.equal(row.start,null);assert.equal(row.end,null);assert.equal(row.targetDate,'2026-11-06');
 });
 test('item discovery visits only configured folders including nested notes', async () => {
   const {store, app, files, fm} = await fixture();
@@ -250,12 +250,12 @@ test('unresolved existing project links are preserved unless explicitly changed'
   await store.updateEvent(snapshot,{...snapshot.input,status:'on_hold'});
   assert.equal(fm.get(file.path).project,'[[Unresolved]]');assert.equal(fm.get(file.path).status,undefined);
 });
-test('task sidebar updates period, due and additional typed properties while preserving child notes', async()=>{
+test('task sidebar ignores legacy times and updates due and additional typed properties while preserving child notes', async()=>{
   const {store,task,fm,bodies}=await fixture();const snapshot=await store.loadTask(task.path);
   await store.updateTask(snapshot,{schedule_start:'2026-11-06T13:07',schedule_end:'2026-11-06T14:19',due:'2026-11-08T15:23',priority:0,checked:false,labels:['a','b'],config:{nested:true}});
-  const data=fm.get(task.path);assert.equal(data.schedule_start,'2026-11-06T13:07:00');assert.equal(data.due,'2026-11-08T15:23:00');
+  const data=fm.get(task.path);assert.equal(data.schedule_start,'2026-11-06T09:00:00');assert.equal(data.due,'2026-11-08T15:23:00');
   assert.equal(data.priority,0);assert.equal(data.checked,false);assert.deepEqual(data.config,{nested:true});assert.ok(bodies.get(task.path)!.includes('## 派生タスク(Child Tasks)\n- child'));
-  assert.equal(store.items().find((i:any)=>i.path===task.path).start,new Date(2026,10,6,13,7,0).getTime());
+  assert.equal(store.items().find((i:any)=>i.path===task.path).start,null);
 });
 test('changing target date renames a task, and clearing it produces the TBD filename',async()=>{
   const {store,task,fm,renames}=await fixture();
@@ -303,17 +303,17 @@ test('existing completed tasks without a timestamp are not assigned a guessed co
 });
 
 
-const taskInput = {title:'追加タスク',status:'todo',targetDate:'2026-11-08',start:'',end:'',due:'',projectPath:'Daylight/Projects/P.md',parentPath:'',memo:'最初のメモ'};
+const taskInput = {title:'追加タスク',status:'todo',targetDate:'2026-11-08',due:'',projectPath:'Daylight/Projects/P.md',parentPath:'',memo:'最初のメモ'};
 const projectInput = {title:'追加プロジェクト',status:'todo',parentPath:'Daylight/Projects/P.md',workingFolder:'/work/research',goal:'成果をまとめる',memo:'検討メモ'};
 test('task creation uses frontmatter-only defaults and appends only an entered memo', async () => {
   const {store,fm,bodies,task} = await fixture();
-  const file = await store.createTask({...taskInput,parentPath:task.path,start:'2026-11-08T10:01',end:'2026-11-08T11:02',due:'2026-11-10T18:00'});
+  const file = await store.createTask({...taskInput,parentPath:task.path,due:'2026-11-10T18:00'});
   assert.equal(file.path,'Daylight/Tasks/追加タスク 2026-11-08.md');
   const props = fm.get(file.path), body = bodies.get(file.path)!;
   assert.match(props.daylight_id,/^[a-f0-9]{32}$/);
   assert.equal(props.tags.includes('task'),true); assert.equal(props.tags.includes('event'),false);
   assert.equal(props.project,'[[Daylight/Projects/P]]'); assert.equal(props.parent_task,'[[Daylight/Tasks/Task 2026-11-06]]');
-  assert.equal(props.schedule_start,'2026-11-08T10:01:00'); assert.equal(props.schedule_end,'2026-11-08T11:02:00');
+  assert.equal(props.schedule_start,undefined); assert.equal(props.schedule_end,undefined);
   assert.equal(props.due,'2026-11-10T18:00:00'); assert.equal(props.target_date,'2026-11-08');
   assert.ok(body.includes('## Notes')); assert.ok(!body.includes('## 派生タスク(Child Tasks)')); assert.ok(body.includes('最初のメモ')); assert.ok(!body.includes('<%'));
 });
@@ -338,7 +338,7 @@ test('project creation appends only entered goal and memo to the frontmatter-onl
 });
 test('invalid task/project input and stale relation targets never create notes', async () => {
   const {store,files,app} = await fixture(); const count = files.length;
-  for (const patch of [{title:'../bad'},{targetDate:'2026-02-30'},{start:'2026-11-08T10:00'}, {start:'2026-11-08T10:00',end:'2026-11-08T09:00'}, {due:'tomorrow'}, {projectPath:'Daylight/Tasks/missing.md'}, {parentPath:'Daylight/Projects/P.md'}, {status:'invalid'}]) {
+  for (const patch of [{title:'../bad'},{targetDate:'2026-02-30'},{due:'tomorrow'}, {projectPath:'Daylight/Tasks/missing.md'}, {parentPath:'Daylight/Projects/P.md'}, {status:'invalid'}]) {
     await assert.rejects(()=>store.createTask({...taskInput,...patch}));
   }
   await assert.rejects(()=>store.createProject({...projectInput,parentPath:'Daylight/Tasks/Task 2026-11-06.md'}));
@@ -493,7 +493,7 @@ test('project changes from the card menu update only project and allow clearing 
 test('creating in an ongoing column initializes the same actual start as starting a task',async()=>{
   const {store,fm}=await fixture();
   const file=await store.createTask({...taskInput,status:'on_going'});
-  const props=fm.get(file.path);assert.equal(props.status,'on_going');assert.ok(firstStart(props));assert.equal(lastEnd(props),null);assert.equal(props.schedule_start,null);
+  const props=fm.get(file.path);assert.equal(props.status,'on_going');assert.ok(firstStart(props));assert.equal(lastEnd(props),null);assert.equal(props.schedule_start,undefined);
   const done=await store.createTask({...taskInput,status:'done'});assert.equal(fm.get(done.path).task_sessions,null);assert.ok(fm.get(done.path)['completed at']);
 });
 

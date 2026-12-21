@@ -2,9 +2,11 @@
 
 ## 0.6.2
 
+- Tasks now use the target date without start or end times. Linked tasks with a target date appear as all-day tasks in Google Calendar when the Tasks calendar is visible. Changes to the title and date sync both ways through Google Tasks.
+- Daylight keeps work sessions and deadlines separate from the target date. It leaves previously created timed Calendar events in place and stops syncing those copies. Regular calendar events still support start and end times.
 - Selecting a project filters tasks and highlights matching events. All events remain visible, including all-day events, and use the theme’s in-progress color.
 - Task notes now appear directly below the project selector. The task editor hides the internal sort order and Daylight ID.
-- Daylight stores work history in `task_sessions` and completion time in `completed at`. Saving task properties or work records converts legacy start and end times to sessions. Scheduled times, target dates and due dates stay unchanged.
+- Daylight stores work history in `task_sessions` and completion time in `completed at`. Saving task properties or work records converts legacy start and end times to sessions. Target dates and deadlines remain independent.
 - Daylight updates unmodified task templates and preserves custom templates.
 
 ## 0.6.1

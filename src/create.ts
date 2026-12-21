@@ -5,7 +5,7 @@ import { recordWorkStatus } from './execution';
 import { YamlAdapter } from './event';
 
 export interface TaskInput {
-  title: string; status: string; targetDate: string; start: string; end: string; due: string;
+  title: string; status: string; targetDate: string; due: string;
   projectPath: string; parentPath: string; memo: string;
 }
 export interface ProjectInput {
@@ -28,10 +28,8 @@ export function taskValues(input: TaskInput) {
   const title = validateTitle(input.title);
   if (!isStatus(input.status)) throw new Error(t("状態を選択してください。"));
   if (input.targetDate && !validDay(input.targetDate)) throw new Error(t("予定日を確認してください。"));
-  const start = timestamp(input.start, t("開始")), end = timestamp(input.end, t("終了")), due = timestamp(input.due, t("締切"));
-  if (!!start !== !!end) throw new Error(t("開始と終了は両方指定するか、両方空欄にしてください。"));
-  if (start && end && dateTime(end)! <= dateTime(start)!) throw new Error(t("終了日時は開始日時より後にしてください。"));
-  return { title, status: input.status, target_date: input.targetDate || null, schedule_start: start, schedule_end: end, due };
+  const due = timestamp(input.due, t("締切"));
+  return { title, status: input.status, target_date: input.targetDate || null, due };
 }
 export function projectValues(input: ProjectInput) {
   const title = validateTitle(input.title);
@@ -52,7 +50,11 @@ export function renderCreatedNote(template: string, kind: 'task' | 'project', pr
   fm.tags = [...new Set([...tags.filter((t: string) => !['task','project','event'].includes(t.replace(/^#/,''))), kind])];
   Object.assign(fm, properties, { 'created at': day });
   if (kind === 'task') fm.daylight_id = crypto.randomUUID().replace(/-/g,'');
-  if (kind === 'task') recordWorkStatus(fm, 'todo');
+  if (kind === 'task') {
+    delete fm.schedule_start;
+    delete fm.schedule_end;
+    recordWorkStatus(fm, 'todo');
+  }
   let body = expanded.slice(match[0].length);
   if (goal.trim()) {
     const heading = /^## ゴール[^\S\r\n]*(?:\r?\n|$)/m;

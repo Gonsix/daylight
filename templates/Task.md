@@ -7,8 +7,6 @@ daylight_id:
 status: todo
 target_date:
 due:
-schedule_start:
-schedule_end:
 project:
 parent_task:
 task_sessions:

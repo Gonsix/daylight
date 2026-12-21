@@ -171,7 +171,7 @@ export class DaylightStore {
       const parentFile = parentLink ? this.app.metadataCache.getFirstLinkpathDest(parentLink[1],file.path) : null;
       return { path: file.path, title: titleFor(file.basename, kind), kind,
         status: this.overrides.get(file.path)?.status ?? raw, sortOrder, targetDate: dateValue(fm.target_date),
-        start: dateTime(fm.schedule_start), end: dateTime(fm.schedule_end), due: dateTime(fm.due),
+        start: kind === 'task' ? null : dateTime(fm.schedule_start), end: kind === 'task' ? null : dateTime(fm.schedule_end), due: dateTime(fm.due),
         projectPath: linked?.path ?? null,
         projectLabel: target?.[2] || linked?.basename || target?.[1] || project,
         parentTaskPath: parentFile?.path ?? null, parentTaskLabel: parentLink?.[2] || (parentFile ? titleFor(parentFile.basename,'task') : parentLink?.[1]) || parent,
@@ -373,14 +373,12 @@ export class DaylightStore {
     if (kind !== item.kind) throw new Error(t("ノートの種類が変わっています。詳細を開き直してください。"));
     return { path: item.path, kind, content };
   }
-  async deleteNote(snapshot: DeleteSnapshot, alsoGoogle = false) {
+  async deleteNote(snapshot: DeleteSnapshot) {
     await this.queue('__event_mutations__', () => this.queue(snapshot.path, async () => {
       const file = this.file(snapshot.path), content = await this.app.vault.read(file);
       if (content !== snapshot.content) throw new Error(t("ノートが更新されています。削除画面を開き直してください。"));
       if (this.deletionKind(content) !== snapshot.kind) throw new Error(t("ノートの種類が変わっています。"));
-      const deleted = alsoGoogle ? this.google?.markDelete(snapshot.path) : undefined;
       await this.app.fileManager.trashFile(file);
-      deleted?.();
       this.overrides.delete(snapshot.path); this.invalidate();
     }));
   }

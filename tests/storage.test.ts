@@ -23,7 +23,7 @@ test('first install creates all folders and complete bundled templates without o
   const task=(files.get('Daylight/Templates/Task.md')as TFile).content;
   assert.match(task,/task_sessions:\ncompleted at:/);
   assert.doesNotMatch(task,/task_start:|task_end:/);
-  assert.match(task,/target_date:\ndue:\nschedule_start:\nschedule_end:/);
+  assert.match(task,/target_date:\ndue:/);assert.doesNotMatch(task,/schedule_start|schedule_end/);
   for (const name of ['Task','Event','Project']) {
     const content=(files.get(`Daylight/Templates/${name}.md`) as TFile).content;
     assert.equal(content.split('<% "---" %>')[2].trim(), '', name);
@@ -35,7 +35,11 @@ test('only unmodified legacy task templates are upgraded',async()=>{
   await storage.ensure();
   const template=files.get('Daylight/Templates/Task.md') as TFile;
   const current=template.content;
-  const old=current.replace('task_sessions:\ncompleted at:\n','').replace('status: todo\n','status: todo\ncompleted at:\n')
+  const timed=current.replace('due:\n','due:\nschedule_start:\nschedule_end:\n');
+  template.content=timed;
+  await storage.ensure();
+  assert.equal(template.content,current);
+  const old=timed.replace('task_sessions:\ncompleted at:\n','').replace('status: todo\n','status: todo\ncompleted at:\n')
     .replace('schedule_end:\n','schedule_end:\ntask_start:\ntask_end:\ntask_sessions:\n');
   template.content=old+'Custom body';
   await storage.ensure();

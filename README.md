@@ -25,7 +25,7 @@ Everything is saved as ordinary Markdown notes in your vault.
 
 | See your time | Organize your tasks | Stay connected to projects |
 | :--- | :--- | :--- |
-| View events, scheduled tasks, and actual work on a daily timeline. | Move cards through your workflow, choose their order, and break work into subtasks. | Filter your day by project and open the notes behind your work. |
+| View events and actual work on a daily timeline. | Move cards through your workflow, choose their order, and break work into subtasks. | Filter your day by project and open the notes behind your work. |
 
 The three demos below use the English UI and fictional data in an isolated browser preview. Task time jumps are simulated; no vault data is used.
 
@@ -35,7 +35,7 @@ The three demos below use the English UI and fictional data in an isolated brows
 
 <sub><em>The demos are operated using Computer Use; the interface responds more quickly during normal use.</em></sub>
 
-See meetings and scheduled work together, with a current-time line to find your place in the day. Overlapping events share the timeline, and work that crosses midnight appears on the days it belongs to.
+See meetings and work sessions together, with a current-time line to find your place in the day. Overlapping events share the timeline, and work that crosses midnight appears on the days it belongs to.
 
 Drag an empty area to select a time range, adjust its handles, and add an event. Selection uses 30-minute steps; the event form lets you set times to the minute. Click an existing event to edit it.
 
@@ -59,7 +59,7 @@ The Kanban board shows **Todo**, **On going**, and **Done**, with **On hold** an
 
 Use the controls on a task card to **start, pause, resume, and finish** work. Daylight keeps separate work sessions, so breaks do not count toward your work duration. You can run more than one task at a time.
 
-Actual work appears alongside the original schedule. Review your sessions and total completed work time in the task details.
+Actual work appears alongside calendar events. Review your sessions and total completed work time in the task details.
 
 ### Bring projects and notes together
 
@@ -105,7 +105,7 @@ For the current source version or local development, see [Build from source](#bu
 ## Your first day with Daylight
 
 1. **Open your dashboard.** Use the sunrise ribbon icon or run **Daylight: Open dashboard in new tab** from the command palette.
-2. **Add something to do.** Use **＋** in the task section. Choose a date, project, and optional scheduled time or deadline.
+2. **Add something to do.** Use **＋** in the task section. Choose a date, project, and optional deadline.
 3. **Make room for it.** Select a range on the timeline to add an event.
 4. **Work and review.** Start a task, pause for a break, and finish it when done. Check the work sessions and your completed cards.
 

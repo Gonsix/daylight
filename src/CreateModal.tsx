@@ -15,7 +15,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
   useLanguage();
   const activeTheme = useTheme();
   const theme = store.theme ?? activeTheme;
-  const [task, setTask] = useState<TaskInput>({ title: '', status: initialStatus, targetDate: day, start: '', end: '', due: '', projectPath, parentPath: '', memo: '' });
+  const [task, setTask] = useState<TaskInput>({ title: '', status: initialStatus, targetDate: day, due: '', projectPath, parentPath: '', memo: '' });
   const [project, setProject] = useState<ProjectInput>({ title: '', status: 'todo', parentPath: '', workingFolder: '', goal: '', memo: '' });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
   const [sync,setSync] = useState(store.google?.defaultSync('task'));
@@ -51,7 +51,6 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
         </select></label>
       </div>
       {isTask && <>
-        <div className="daylight-form-times">{field('start',t("開始"),'datetime-local')}{field('end',t("終了"),'datetime-local')}</div>
         {field('due',t("締切"),'datetime-local')}
         <label className="daylight-form-field"><span>{t("プロジェクト")}</span><select value={task.projectPath} onChange={e => set('projectPath',e.currentTarget.value)}>
           <option value="">{t("未設定")}</option>{projects.map(i => <option key={i.path} value={i.path}>{i.title}</option>)}
@@ -64,7 +63,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
         {field('workingFolder',t("作業場所"))}
         <label className="daylight-form-field"><span>{t("ゴール")}</span><textarea rows={3} value={project.goal} onChange={e => set('goal',e.currentTarget.value)} /></label>
       </>}
-    {isTask && sync !== undefined && <label className="daylight-switch-row"><span>Google Tasks + Calendar</span>
+    {isTask && sync !== undefined && <label className="daylight-switch-row"><span>Google Tasks</span>
       <span className="daylight-switch"><input type="checkbox" role="switch" checked={sync} onChange={e=>setSync(e.currentTarget.checked)} /><span className="daylight-switch-track" aria-hidden="true" /></span>
     </label>}
     <label className="daylight-form-field"><span>{t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>

@@ -6,10 +6,11 @@ import { YamlAdapter } from './event';
 
 export interface TaskSnapshot { path: string; title?: string; properties: Record<string, unknown>; types: Record<string,string>; }
 export type PropertyChanges = Record<string, unknown>;
-export const TASK_FIELDS = ['status','project','target_date','schedule_start','schedule_end','due','parent_task','task_sessions','completed at'];
+export const TASK_FIELDS = ['status','project','target_date','due','parent_task','task_sessions','completed at'];
+export const retiredTaskFields = ['schedule_start','schedule_end','all_day','timezone'];
 export const legacyWorkFields = ['task_start','task_end'];
 export const PROPERTY_LABELS: Record<string,string> = {
-  get status() { return t("状態"); },get target_date() { return t("予定日"); },get schedule_start() { return t("開始"); },get schedule_end() { return t("終了"); },get due() { return t("締切"); },get project() { return t("プロジェクト"); },get parent_task() { return t("親タスク"); },
+  get status() { return t("状態"); },get target_date() { return t("予定日"); },get due() { return t("締切"); },get project() { return t("プロジェクト"); },get parent_task() { return t("親タスク"); },
   get tags() { return t("タグ"); },get aliases() { return t("別名"); },get 'created at'() { return t("作成日"); },get 'last updated'() { return t("更新日時"); },
   get 'completed at'() { return t("完了日時"); }, get task_sessions() { return t("作業セッション"); },
 };
@@ -64,7 +65,7 @@ export function propertyType(key:string,value:unknown,declared=''):string {
   if(typeof value==='boolean')return 'boolean';
   if(typeof value==='number')return 'number';
   let type=declared;
-  if(['schedule_start','schedule_end','due','last updated','completed at'].includes(key))type='datetime';
+  if(['due','last updated','completed at'].includes(key))type='datetime';
   if(key==='target_date')type='date';
   if(key==='created at')type=typeof value==='string'&&value.includes('T')?'datetime':'date';
   if(['tags','aliases','task_sessions'].includes(key)||['tags','aliases','multitext'].includes(type))return 'list';
@@ -78,7 +79,7 @@ export function propertyType(key:string,value:unknown,declared=''):string {
 export function mergeTaskProperties(content:string,snapshot:TaskSnapshot,changes:PropertyChanges,yaml:YamlAdapter):{content:string;properties:Record<string,unknown>;changed:string[]} {
   const {fm,body,newline}=taskDocument(content,yaml);
   const equal=(a:unknown,b:unknown)=>yaml.stringify({value:a})===yaml.stringify({value:b});
-  const keys=Object.keys(changes).filter(k=>!legacyWorkFields.includes(k) &&
+  const keys=Object.keys(changes).filter(k=>!retiredTaskFields.includes(k) && !legacyWorkFields.includes(k) &&
     (!equal(changes[k],snapshot.properties[k]) ||
       (k==='task_sessions' && !!snapshot.properties.task_start)));
   for(const key of keys) {
@@ -99,17 +100,13 @@ export function mergeTaskProperties(content:string,snapshot:TaskSnapshot,changes
     if(next.target_date===null||next.target_date==='')next.target_date=null;
     else if(typeof next.target_date!=='string'||!validDay(next.target_date))throw new Error(t("予定日を確認してください。"));
   }
-  for(const key of ['schedule_start','schedule_end','due','completed at'])if(keys.includes(key)) {
+  for(const key of ['due','completed at'])if(keys.includes(key)) {
     if(next[key]===null||next[key]==='')next[key]=null;
     else {
       const time=dateTime(next[key]);if(time===null)throw new Error(t("{0}は日付と時刻を指定してください。", PROPERTY_LABELS[key]));
       const seconds=Math.floor(time%60000/1000);
       next[key]=`${dayKey(time)}T${timeLabel(time)}:${String(seconds).padStart(2,'0')}`;
     }
-  }
-  if(keys.some(k=>['schedule_start','schedule_end'].includes(k))) {
-    const start=dateTime(next.schedule_start),end=dateTime(next.schedule_end);
-    if(start!==null&&end!==null&&end<=start)throw new Error(t("終了日時は開始日時より後にしてください。"));
   }
   if (keys.includes('task_sessions')) {
     const raw = next.task_sessions;

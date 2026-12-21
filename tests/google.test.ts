@@ -13,7 +13,7 @@ const appointment = ():Remote=>({id:'google',etag:'one',summary:'Meeting',
   description:'Manual notes'});
 test('property blocks use Daylight keys, allowlist and preserve manual notes',()=>{
   const block = properties('task',{...fm,task_sessions:['secret'],memo:'private',api_key:'private'},[...keys.task,'api_key']);
-  assert.equal(block,'[Daylight]\nproject: Study\nstatus: on_going\ntarget_date: 2026-12-21\nschedule_start: 2026-12-21T13:00:00\nschedule_end: 2026-12-21T14:00:00\ndue: 2026-12-25T15:00:00\n[/Daylight]');
+  assert.equal(block,'[Daylight]\nproject: Study\nstatus: on_going\ntarget_date: 2026-12-21\ndue: 2026-12-25T15:00:00\n[/Daylight]');
   assert.equal(properties('event',{all_day:true,reminder_minutes:[5,10],reminders_enabled:false},keys.event),
     '[Daylight]\nall_day: true\nreminders_enabled: false\nreminder_minutes: [5,10]\n[/Daylight]');
   const next = properties('task', {...fm,status:'done'}, ['status']);
@@ -79,6 +79,10 @@ function fixture() {
       local.push(note); return note;
     },
     async update(note,edit) {
+      if(edit.task) {
+        note.title=edit.task.title;
+        note.fm.target_date=edit.task.targetDate;
+      }
       if(edit.event) {
         note.title = edit.event.title;
         Object.assign(note.fm,{schedule_start:edit.event.start,schedule_end:edit.event.end});
@@ -259,52 +263,43 @@ function identified(kind:'event'|'task') {
   return {...f,note,id};
 }
 
-test('scheduled tasks share one ID across Tasks and Calendar and round-trip time and title',async()=>{
+test('tasks use only target_date and never create Calendar events, even with legacy times',async()=>{
   const f=identified('task');
-  f.state.fields=[];
   await f.engine.run(false);
-  const marker='[Daylight]\ndaylight-id: '+f.id+'\n[/Daylight]';
-  const row=f.rows.get(f.id)!;
-  assert.equal(row.description,marker);
-  assert.equal(f.rows.get('task1')!.notes,marker);
-  row.summary='Moved';
-  row.start={dateTime:'2026-12-23T10:00:00Z'};
-  row.end={dateTime:'2026-12-23T11:00:00Z'};
+  assert.equal(f.rows.size,1);
+  const row=f.rows.get('task1')!;
+  assert.equal(row.due,'2026-12-21T00:00:00.000Z');
+  assert.ok(row.notes!.includes(f.id));
+  assert.doesNotMatch(row.notes!,/schedule_start|schedule_end/);
+  row.title='Moved';
+  row.due='2026-12-23T00:00:00.000Z';
   await f.engine.run(true);
-  assert.equal(f.local.length,1);
   assert.equal(f.note.title,'Moved');
-  assert.equal(f.note.fm.schedule_start,localTimestamp(Date.parse(row.start.dateTime!)));
-  assert.equal(f.rows.get('task1')!.title,'Moved');
-  f.note.title='Back';
+  assert.equal(f.note.fm.target_date,'2026-12-23');
+  assert.equal(f.note.fm.due,fm.due);
+  f.note.fm.target_date=null;
   await f.engine.run(false);
-  assert.equal(f.rows.get(f.id)!.summary,'Back');
-  f.rows.get(f.id)!.status='cancelled';
-  await f.engine.run(true);
-  assert.equal(f.note.fm.schedule_start,null);
-  assert.equal(f.note.fm.status,'on_going');
-  assert.equal(f.note.fm.google_deleted,undefined);
+  assert.equal(f.rows.get('task1')!.due,null);
+  assert.ok(f.calls.filter(c=>c.method!=='GET').every(c=>c.path.startsWith(taskPath)));
 });
 
-test('recover links by marker and review changed titles without importing duplicates',async()=>{
-  for (const kind of ['event','task'] as const) {
-    const f=identified(kind);
-    await f.engine.run(false);
-    f.state.links={};
-    const row=f.rows.get(f.id)!;
-    f.rows.delete(f.id);
-    row.id='other';
-    row.summary='Google edit';
-    f.rows.set(row.id,row);
-    await f.engine.run(true);
-    const owner=f.state.links[f.id];
-    const link=kind==='task'?owner.slot!:owner;
-    assert.equal(link.review?.google.title,'Google edit');
-    assert.equal(f.local.length,1);
-    link.review!.choice='google';
-    await f.engine.run(true);
-    assert.equal(f.note.title,'Google edit');
-    assert.equal(f.calls.filter(c=>c.method==='POST').length,kind==='task'?2:1);
-  }
+test('recover event links by marker and review changed titles without importing duplicates',async()=>{
+  const f=identified('event');
+  await f.engine.run(false);
+  f.state.links={};
+  const row=f.rows.get(f.id)!;
+  f.rows.delete(f.id);
+  row.id='other';
+  row.summary='Google edit';
+  f.rows.set(row.id,row);
+  await f.engine.run(true);
+  const link=f.state.links[f.id];
+  assert.equal(link.review?.google.title,'Google edit');
+  assert.equal(f.local.length,1);
+  link.review!.choice='google';
+  await f.engine.run(true);
+  assert.equal(f.note.title,'Google edit');
+  assert.equal(f.calls.filter(c=>c.method==='POST').length,1);
 });
 
 test('duplicate Google markers pause sync without importing copies or publishing edits',async()=>{
@@ -319,16 +314,21 @@ test('duplicate Google markers pause sync without importing copies or publishing
   assert.equal(f.rows.get(f.id)!.summary,'Plan');
 });
 
-test('clearing a task schedule removes only its Calendar event and allows rescheduling',async()=>{
+test('legacy Calendar copies stay untouched and do not produce duplicate notes',async()=>{
   const f=identified('task');
   await f.engine.run(false);
-  f.note.fm.schedule_start=f.note.fm.schedule_end=null;
-  await f.engine.run(false);
-  assert.equal(f.rows.has(f.id),false);
-  assert.ok(f.rows.has('task1'));
-  Object.assign(f.note.fm,fm);
-  await f.engine.run(false);
-  const key=f.state.links[f.id].slot!.remote!;
-  assert.notEqual(key,f.id);
-  assert.ok(f.rows.get(key)!.description!.includes(f.id));
+  const old=appointment();
+  old.description=f.rows.get('task1')!.notes;
+  f.rows.set(old.id,old);
+  f.state.links[f.id].slot={remote:old.id};
+  f.note.fm.target_date='2026-12-29';
+  await f.engine.run(true);
+  assert.equal(f.rows.get('task1')!.due,'2026-12-29T00:00:00.000Z');
+  f.state.links={};
+  delete f.state.token;
+  await f.engine.run(true);
+  assert.equal(f.local.length,1);
+  assert.equal(f.state.links[f.id].remote,'task1');
+  assert.equal(f.rows.get(old.id),old);
+  assert.ok(f.calls.filter(c=>c.method!=='GET').every(c=>c.path.startsWith(taskPath)));
 });
