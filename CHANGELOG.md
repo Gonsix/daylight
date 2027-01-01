@@ -9,6 +9,7 @@
 - Settings now let you resolve tasks edited on both sides, and items edited in Daylight but deleted in Google.
 - Automatic sync keeps running after a failed request, and one rejected item no longer stops the others.
 - Switching an event between all-day and timed, and tasks created while offline, now reach Google reliably. Editing the Daylight block in a Google description no longer stops title and time changes.
+- The [privacy policy](https://gonsix.github.io/daylight/privacy/) now covers importing tasks created in Google, deleting synced items, and the Daylight ID added to Google items.
 
 ## 0.6.4
 
