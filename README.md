@@ -67,7 +67,7 @@ Actual work appears alongside calendar events. Review your sessions and total co
 
 <sub><em>The demos are operated using Computer Use; the interface responds more quickly during normal use.</em></sub>
 
-Create projects, set goals, and connect tasks and events to them. Select a project to focus the dashboard on its work. Parent tasks show their direct subtasks and completion counts.
+Create projects, set goals, and connect tasks and events to them. Select one or more projects to focus the dashboard on their work. Parent tasks show their direct subtasks and completion counts.
 
 Open task details to edit dates, deadlines, links, and custom properties. Add a note while you work, or open the underlying Markdown note in Obsidian.
 

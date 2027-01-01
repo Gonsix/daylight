@@ -43,8 +43,10 @@ const STATUS_VAR: Record<Status, string> = {
 const stateColor = (item: Item) => ({
   '--daylight-state': item.kind === 'event' ? STATUS_VAR.on_going : isStatus(item.status) ? STATUS_VAR[item.status] : 'var(--daylight-status-unknown)',
 } as CSSProperties);
-function projectHighlight(item: Item, project: string | null) {
-  return project && item.kind === 'event' && item.projectPath === project ? ' is-project-match' : '';
+/** New items inherit the project only when the choice is unambiguous. */
+const newItemProject = (projects: string[]) => projects.length === 1 ? projects[0] : '';
+function projectHighlight(item: Item, projects: string[]) {
+  return item.kind === 'event' && item.projectPath && projects.includes(item.projectPath) ? ' is-project-match' : '';
 }
 function StatusSelect({ item, store }: { item: Item; store: DaylightStore }) {
   useLanguage();
@@ -59,7 +61,8 @@ function StatusSelect({ item, store }: { item: Item; store: DaylightStore }) {
     {Object.entries(STATUS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
   </select>;
 }
-function Timeline({ items, day, now, store, onSelect, projectPath }: { items: Item[]; day: string; now: number; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; projectPath: string }) {
+function Timeline({ items, day, now, store, onSelect, selectedProjects }: { items: Item[]; day: string; now: number; store: DaylightStore; onSelect: (path: string, event?: TargetedMouseEvent<HTMLElement>) => void; selectedProjects: string[] }) {
+  const projectPath = newItemProject(selectedProjects);
   useLanguage();
   const candidates = useMemo(() => timelineCandidates(items, day), [items, day]);
   const allDay = useMemo(() => candidates.filter(item => item.allDay), [candidates]);
@@ -100,7 +103,7 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
     {!!allDay.length && <div className="daylight-all-day">
       <span>{t("終日")}</span>
       <div className="daylight-all-day-events">
-        {allDay.map(item => <button key={item.path} className={`daylight-slot daylight-slot-event${projectHighlight(item, projectPath)}`} style={stateColor(item)}
+        {allDay.map(item => <button key={item.path} className={`daylight-slot daylight-slot-event${projectHighlight(item, selectedProjects)}`} style={stateColor(item)}
           title={[item.title, t("終日"), item.projectLabel].filter(Boolean).join(' · ')} onClick={e => onSelect(item.path, e)}>
           <span className="daylight-slot-heading"><Icon name="event" size={13} /><strong>{item.title}</strong></span>
         </button>)}
@@ -111,7 +114,7 @@ function Timeline({ items, day, now, store, onSelect, projectPath }: { items: It
         {Array.from({ length: lastHour - firstHour + 1 }, (_, i) => firstHour + i).map(hour =>
           <div className="daylight-hour" key={hour} style={{ top: (hour - firstHour) * 60 }}><time>{String(hour).padStart(2, '0')}:00</time><span /></div>)}
         <TimeSelection key={day} day={day} scroller={scroller} onConfirm={range => openEventModal(store,range,projectPath)}>
-          {slots.map((slot, idx) => <article key={`${slot.item.path}:${slot.source}:${slot.from}:${idx}`} className={`daylight-slot daylight-slot-${slot.item.kind}${projectHighlight(slot.item, projectPath)}${slot.source === 'actual' ? ' daylight-slot-actual' : ''}${slot.running ? ' is-running' : ''}`} style={{
+          {slots.map((slot, idx) => <article key={`${slot.item.path}:${slot.source}:${slot.from}:${idx}`} className={`daylight-slot daylight-slot-${slot.item.kind}${projectHighlight(slot.item, selectedProjects)}${slot.source === 'actual' ? ' daylight-slot-actual' : ''}${slot.running ? ' is-running' : ''}`} style={{
             ...stateColor(slot.item), top: slot.start - start, height: Math.min(total - (slot.start - start), Math.max(slot.source === 'actual' ? 2 : 26, slot.end - slot.start)),
             left: `${slot.column * 100 / slot.columns}%`, width: `calc(${100 / slot.columns}% - 5px)`,
           }} title={`${slot.item.title} · ${slot.source === 'actual' ? t("実績") : t("予定")} ${timeLabel(slot.from)}–${slot.running ? t("実行中") : timeLabel(slot.to)}${slot.item.projectLabel ? ' · ' + slot.item.projectLabel : ''}`} onClick={e => {
@@ -275,7 +278,7 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
   useEffect(() => { setNow(Date.now()); }, [revision]);
   const [chosenDay, setDay] = useState<string | null>(initialDate);
   const day = chosenDay ?? dayKey(now);
-  const [tab, setTab] = useState<TaskTab>('day'); const [project, setProject] = useState<string | null>(null);
+  const [tab, setTab] = useState<TaskTab>('day'); const [selectedProjects, setSelectedProjects] = useState<string[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const root = useRef<HTMLDivElement>(null), focusReturn = useRef<HTMLElement | null>(null);
@@ -325,15 +328,15 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
       void store.open(path, true).catch(e => new Notice(errorMessage(e)));
       return;
     }
-    setProject(prev => prev === path ? null : path);
+    setSelectedProjects(prev => prev.includes(path) ? prev.filter(p => p !== path) : [...prev, path]);
   };
   const handleEscape = () => {
-    const action = resolveDashboardEscape({ hasDetail: selected !== null, hasProject: project !== null });
+    const action = resolveDashboardEscape({ hasDetail: selected !== null, hasProject: selectedProjects.length > 0 });
     if (action === 'close-detail') {
       close();
     } else if (action === 'clear-project') {
       const active = root.current?.ownerDocument.activeElement as HTMLElement | null;
-      setProject(null);
+      setSelectedProjects([]);
       if (active?.closest?.('.daylight-filter-chip')) root.current?.focus({ preventScroll: true });
     }
   };
@@ -344,7 +347,7 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
     escapeRef.current = () => escapeAction.current();
     return () => { escapeRef.current = null; };
   }, [escapeRef]);
-  const scoped = useMemo(() => items.filter(i => !project || i.kind !== 'task' || i.projectPath === project), [items, project]);
+  const scoped = useMemo(() => items.filter(i => !selectedProjects.length || i.kind !== 'task' || (i.projectPath !== null && selectedProjects.includes(i.projectPath))), [items, selectedProjects]);
   const boardTasks = useMemo(() => kanbanTasks(scoped,day,tab),[scoped,day,tab]);
   const projects = items.filter(i => i.kind === 'project' && !i.archived && isActive(i));
   const projectCounts = useMemo(() => {
@@ -354,7 +357,6 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
     }
     return counts;
   }, [items]);
-  const currentProject = items.find(i => i.path === project);
   const selectedItem = items.find(i => i.path === selected);
   const invalid = scoped.filter(i => i.kind !== 'project' && !hasSchedule(i) && (i.targetDate === day || (i.start !== null && dayKey(i.start) === day)) && (i.kind === 'event' || i.start !== null || i.end !== null));
   return <div className={`daylight-app${selectedItem ? ' daylight-has-detail' : ''}`} data-daylight-theme={theme} tabIndex={-1} ref={root} onKeyDown={e => {
@@ -367,27 +369,27 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
         <DatePicker day={day} today={dayKey(now)} items={scoped} onChange={setDay} />
         <button className="daylight-icon-button" aria-label={t("翌日")} onClick={() => setDay(moveDay(day, 1))}><Icon name="right" /></button>
       </div>
-      <div className="daylight-header-options">{project && <button className="daylight-filter-chip" onClick={() => setProject(null)}>{currentProject?.title ?? t("プロジェクト")}<Icon name="close" size={12} /></button>}
+      <div className="daylight-header-options">{selectedProjects.map(path => <button key={path} className="daylight-filter-chip" onClick={() => setSelectedProjects(prev => prev.filter(p => p !== path))}>{items.find(i => i.path === path)?.title ?? t("プロジェクト")}<Icon name="close" size={12} /></button>)}
       </div>
     </header>
     <div className="daylight-layout">
-      <Timeline items={scoped} day={day} now={now} store={store} onSelect={select} projectPath={project ?? ''} />
+      <Timeline items={scoped} day={day} now={now} store={store} onSelect={select} selectedProjects={selectedProjects} />
       <div className="daylight-side">
         <section className="daylight-panel daylight-tasks">
-          <div className="daylight-section-head"><h2>{t("タスク")}</h2><span className="daylight-count">{boardTasks.length}</span><button className="daylight-icon-button daylight-add-item" aria-label={t("タスクを追加")} title={t("タスクを追加")} onClick={() => openTaskModal(store,tab === 'unscheduled' ? '' : day,project ?? '')}>＋</button></div>
+          <div className="daylight-section-head"><h2>{t("タスク")}</h2><span className="daylight-count">{boardTasks.length}</span><button className="daylight-icon-button daylight-add-item" aria-label={t("タスクを追加")} title={t("タスクを追加")} onClick={() => openTaskModal(store,tab === 'unscheduled' ? '' : day,newItemProject(selectedProjects))}>＋</button></div>
           <div className="daylight-tabs" role="tablist" aria-label={t("タスクの表示範囲")}>
             {([['day', t("選択日")], ['ongoing', t("進行中")], ['unscheduled', t("予定日未定")], ['all', t("すべて")]] as const).map(([id, label]) =>
               <button role="tab" aria-selected={tab === id} className={tab === id ? 'is-active' : ''} key={id} onClick={() => setTab(id)}>{id === 'day' && day === dayKey(now) ? t("今日") : label}</button>)}
           </div>
-          <Kanban items={boardTasks} allItems={items} store={store} onSelect={select} revision={revision} onDelete={item => openDeleteNoteModal(store,item,() => { if (selected === item.path) close(); })} onAddTask={status=>openTaskModal(store,tab === 'unscheduled' ? '' : day,project ?? '',status)} />
+          <Kanban items={boardTasks} allItems={items} store={store} onSelect={select} revision={revision} onDelete={item => openDeleteNoteModal(store,item,() => { if (selected === item.path) close(); })} onAddTask={status=>openTaskModal(store,tab === 'unscheduled' ? '' : day,newItemProject(selectedProjects),status)} />
         </section>
         {invalid.length > 0 && <section className="daylight-panel daylight-unscheduled"><div className="daylight-section-head"><h2>{t("日時の確認")}</h2><span className="daylight-count">{invalid.length}</span></div>
-          {invalid.map(i => <button key={i.path} className={`daylight-schedule-warning${projectHighlight(i, project)}`} onClick={e => select(i.path, e)}><Icon name={i.kind} /><span>{i.title}</span></button>)}</section>}
+          {invalid.map(i => <button key={i.path} className={`daylight-schedule-warning${projectHighlight(i, selectedProjects)}`} onClick={e => select(i.path, e)}><Icon name={i.kind} /><span>{i.title}</span></button>)}</section>}
         <section className="daylight-panel daylight-projects"><div className="daylight-section-head"><h2>{t("プロジェクト")}</h2><span className="daylight-count">{projects.length}</span><button className="daylight-icon-button daylight-add-item" aria-label={t("プロジェクトを追加")} title={t("プロジェクトを追加")} onClick={() => openProjectModal(store)}>＋</button></div>
           <div className="daylight-project-grid">{projects.map(p => {
             const count = projectCounts.get(p.path) ?? 0;
-            return <article className={`daylight-project${project === p.path ? ' is-selected' : ''}`} key={p.path} onClick={e => { if (!(e.target as Element).closest('button,select,input,textarea')) toggleProject(p.path, e); }}>
-              <button className="daylight-project-main" aria-pressed={project === p.path} onClick={e => toggleProject(p.path, e)}><Icon name="project" /><strong>{p.title}</strong><span>{count}</span></button>
+            return <article className={`daylight-project${selectedProjects.includes(p.path) ? ' is-selected' : ''}`} key={p.path} onClick={e => { if (!(e.target as Element).closest('button,select,input,textarea')) toggleProject(p.path, e); }}>
+              <button className="daylight-project-main" aria-pressed={selectedProjects.includes(p.path)} onClick={e => toggleProject(p.path, e)}><Icon name="project" /><strong>{p.title}</strong><span>{count}</span></button>
               <div className="daylight-project-bottom"><StatusSelect item={p} store={store} /><button className="daylight-icon-button" aria-label={t("{0}の詳細", p.title)} onClick={e => select(p.path, e)}><Icon name="open" size={14} /></button></div>
             </article>;
           })}</div>{!projects.length && <p className="daylight-empty">{t("プロジェクトなし")}</p>}
@@ -397,7 +399,7 @@ function DaylightDashboard({ store, initialDate = null, escapeRef, saveDetailRef
     {selectedItem && <Details key={selectedItem.path} item={selectedItem} store={store} draft={drafts[selectedItem.path] ?? ''} revision={revision} saveRef={activeSaveDetailRef}
       onDraft={text => setDrafts(prev => ({ ...prev, [selectedItem.path]: text }))}
       onSaved={(path, text) => setDrafts(prev => prev[path] === text ? { ...prev, [path]: '' } : prev)} onClose={close}
-      onDeleted={() => { if (selectedItem.kind === 'project' && project === selectedItem.path) setProject(null); close(); }}
+      onDeleted={() => { if (selectedItem.kind === 'project') setSelectedProjects(prev => prev.filter(p => p !== selectedItem.path)); close(); }}
       onRetarget={path=>{const previous=selectedItem.path;setSelected(path);if(path!==previous)setDrafts(prev=>{if(!Object.hasOwn(prev,previous))return prev;const next={...prev,[path]:prev[previous]};delete next[previous];return next;});}} />}
     {selected && !selectedItem && <div className="daylight-error" role="alert">{t("ノートが見つかりません。")}<button onClick={close}>{t("閉じる")}</button></div>}
   </div>;

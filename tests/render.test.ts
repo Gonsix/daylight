@@ -640,6 +640,8 @@ test('project card clicks filter tasks without opening sidebar, Escape clears de
     { path: 'notes/P2.md', title: '開発', kind: 'project', status: 'on_going', targetDate: '', start: null, end: null, due: null, projectPath: null, projectLabel: '', archived: false },
     { path: 'notes/T1.md', title: '研究タスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: 'notes/P1.md', projectLabel: '研究', archived: false },
     { path: 'notes/T2.md', title: '開発タスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: 'notes/P2.md', projectLabel: '開発', archived: false },
+    { path: 'notes/P3.md', title: '事務', kind: 'project', status: 'on_going', targetDate: '', start: null, end: null, due: null, projectPath: null, projectLabel: '', archived: false },
+    { path: 'notes/T3.md', title: '事務タスク', kind: 'task', status: 'todo', targetDate: '2026-11-06', start: null, end: null, due: null, projectPath: 'notes/P3.md', projectLabel: '事務', archived: false },
   ];
   for (const [index, project] of [rows[0], rows[1], null].entries()) {
     for (const allDay of [false, true]) {
@@ -717,6 +719,29 @@ test('project card clicks filter tasks without opening sidebar, Escape clears de
   assert.equal(container.querySelector('.daylight-filter-chip'), null);
   checkEvents(false);
   assert.ok(appEl().textContent.includes('開発タスク'));
+
+  // Selecting more projects widens the board to all of them; each can be removed on its own.
+  const board = () => container.querySelectorAll('.daylight-kanban-card').map(card => card.textContent).join('|');
+  const chips = () => container.querySelectorAll('.daylight-filter-chip');
+  for (const index of [0, 1]) {
+    container.querySelectorAll('.daylight-project')[index].dispatch('click');
+    await flush();
+  }
+  assert.deepEqual(container.querySelectorAll('.daylight-project').map(card => card.matches('.is-selected')), [true, true, false]);
+  assert.deepEqual(chips().map(chip => chip.textContent), ['研究', '開発']);
+  assert.ok(board().includes('研究タスク') && board().includes('開発タスク') && !board().includes('事務タスク'));
+  assert.equal(container.querySelectorAll('.is-project-match').length, 4);
+  chips()[0].dispatch('click');
+  await flush();
+  assert.deepEqual(chips().map(chip => chip.textContent), ['開発']);
+  assert.ok(!board().includes('研究タスク') && board().includes('開発タスク'));
+  container.querySelectorAll('.daylight-project')[0].dispatch('click');
+  await flush();
+  // One Escape clears every selected project.
+  escapeRef.current!();
+  await flush();
+  assert.equal(chips().length, 0);
+  assert.ok(board().includes('事務タスク'));
 
   // Select project, open a task card while focus is on an external Obsidian pane, then press Escape twice.
   container.querySelectorAll('.daylight-project')[0].dispatch('click');
