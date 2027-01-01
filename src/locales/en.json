@@ -38,6 +38,7 @@
   "開始": "Start",
   "終了": "End",
   "締切": "Due",
+  "締切の時刻（省略可）": "Deadline time (optional)",
   "プロジェクト": "Project",
   "未設定": "Not set",
   "親タスク": "Parent task",

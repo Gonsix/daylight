@@ -256,6 +256,12 @@ test('English dashboard and composers translate fixed labels and Japanese can be
     assert.ok(html.includes(i18n.t('未着手')));
     assert.ok(renderToStaticMarkup<any>(nodes[5]).includes('Add session'));
     assert.ok(renderToStaticMarkup<any>(nodes[5]).includes('Title'));
+    for (const [due, day, time] of [['2026-11-20','2026-11-20',''],['2026-11-20T18:30:00','2026-11-20','18:30']]) {
+      const html = renderToStaticMarkup<any>(React.createElement(get('TaskProperties'),{item:row,store,revision:1,onSaved:()=>{},initialSnapshot:{path:row.path,types:{},properties:{tags:['task'],status:'todo',due}}}));
+      const inputs = html.match(/daylight-due-input"(.*?)<\/div>/)![1];
+      assert.match(inputs, new RegExp(`type="date"[^>]*value="${day}"`));
+      assert.match(inputs, new RegExp(time ? `type="time"[^>]*value="${time}"` : 'type="time"[^>]*value/>'));
+    }
     const reminderForm = renderToStaticMarkup<any>(nodes[3]);
     assert.match(reminderForm, /Start.*datetime-local.*End.*datetime-local.*All-day.*role="switch".*Project/);
     const allDayForm = renderToStaticMarkup<any>(React.createElement(get('EventForm'), {

@@ -1524,3 +1524,7 @@
 .daylight-google-status.is-waiting .setting-item-name::before { color: var(--text-warning); }
 .daylight-google-status.is-error .setting-item-name::before { color: var(--text-error); }
 .daylight-google-status.is-disconnected .setting-item-name::before { color: var(--text-faint); }
+
+.daylight-due-input { display: flex; gap: 8px; }
+.daylight-due-input > input[type="date"] { flex: 3 1 0; min-width: 0; }
+.daylight-due-input > input[type="time"] { flex: 2 1 0; min-width: 0; }

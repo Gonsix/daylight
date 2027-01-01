@@ -20,6 +20,7 @@ async function loadPlugin(saved: any = null, existing: any[] = [], storageError?
     registerView(type:string,factory:any){registrations.view={type,factory};}
     addRibbonIcon(_icon:string,_label:string,callback:any){registrations.ribbon=callback;}
     addCommand(command:any){registrations.command=command;}
+    registerCliHandler(command:string,_description:string,flags:any,handler:any){(registrations.cli??={})[command]={flags,handler};}
     registerMarkdownCodeBlockProcessor(type:string,callback:any){registrations.markdown={type,callback};(registrations.markdowns??={})[type]=callback;}
   }
   class TFile { extension='md'; constructor(public path:string){}}
@@ -634,4 +635,16 @@ test('DaylightView binds a Scope rooted at app.scope for Escape, sidebar Command
   assert.equal(findCalls, 1);
   assert.equal(findHandler.func({ isComposing: true }), undefined);
   assert.equal(findCalls, 1);
+});
+
+test('CLI commands are registered only on versions that support them and wait for the notes',async()=>{
+  assert.equal((await loadPlugin()).registrations.cli,undefined);
+  const {registrations}=await loadPlugin(null,[],undefined,true);
+  assert.deepEqual(Object.keys(registrations.cli),['daylight:add-task','daylight:add-event']);
+  let settled=false;
+  const call=registrations.cli['daylight:add-task'].handler({title:'x',nope:'1'}).catch((e:Error)=>{settled=true;return e.message;});
+  await new Promise(resolve=>setTimeout(resolve,0));
+  assert.equal(settled,false);
+  await registrations.ready();
+  assert.match(await call,/Unknown parameter: nope/);
 });

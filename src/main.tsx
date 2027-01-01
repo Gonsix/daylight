@@ -7,6 +7,7 @@ import { ItemView, MarkdownRenderChild, Notice, Platform, Plugin, PluginSettingT
 import { Daylight, type DetailSaveHandlerRef, type EscapeHandlerRef, type SearchFocusHandlerRef } from './Daylight';
 import { DaylightStore } from './store';
 import { GoogleController } from './google/controller';
+import { addEvent, addTask, EVENT_FLAGS, TASK_FLAGS } from './cli';
 import { validDay } from './model';
 import { DAYLIGHT_ICON, DAYLIGHT_ICON_SVG } from './icon';
 import { DEFAULT_ROOT, storageRoot } from './storage';
@@ -354,6 +355,13 @@ export default class DaylightPlugin extends Plugin {
     });
     this.openCommand = { id: 'open-daylight', name: t("ダッシュボードを新しいタブで開く"), callback: () => void openInNewTab() };
     this.addCommand(this.openCommand);
+    let notesReady = () => {};
+    const ready = new Promise<void>(resolve => { notesReady = resolve; });
+    if (requireApiVersion('1.12.2')) {
+      // A command can arrive while Obsidian starts; projects cannot be looked up until the notes are ready.
+      this.registerCliHandler('daylight:add-task', 'Add a task', TASK_FLAGS, async params => { await ready; return addTask(this.store, params); });
+      this.registerCliHandler('daylight:add-event', 'Add an event to the timeline', EVENT_FLAGS, async params => { await ready; return addEvent(this.store, params); });
+    }
     let active = true;
     let readyFrame = 0;
     this.register(() => {
@@ -382,6 +390,7 @@ export default class DaylightPlugin extends Plugin {
         if (active) new Notice(t("Daylightフォルダを準備できませんでした。設定の配置場所と書き込み権限を確認してください。"));
       }
       if (active) await this.store.prepareStartup();
+      notesReady();
       if (active) this.google?.start();
       if (active && this.settings.openOnStartup) {
         await openExisting().catch(error => {

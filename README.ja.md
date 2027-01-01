@@ -145,6 +145,44 @@ date: today
 
 `date` を省略すると、`daily_notes/01_daily/YYYY-MM-DD.md` 内ではファイル名の日付、それ以外では今日を表示します。旧 `vault-dashboard` コードブロックも引き続き使用できます。
 
+## コマンドラインからタスクや予定を追加する
+
+Obsidian **1.12.2以降**で[Obsidian CLI](https://obsidian.md/cli)を有効にすると、Obsidianの起動中に、スクリプトやAIエージェントから追加できます。画面から作った場合と同じノートになり、Googleにも同じように同期します。
+
+```sh
+obsidian daylight:add-task title="レポートを書く" date=tomorrow project="Webサイト"
+obsidian daylight:add-event title="定例会議" date=2027-01-05 start=14:00 end=15:00
+obsidian daylight:add-event title="旅行" all-day start=2027-01-05 end=2027-01-07
+```
+
+必須なのは`title`だけです。タスクの日付は、指定しなければ未定になります。ほかの項目は、画面の作成フォームと同じ初期値になります。
+
+| パラメータ | 対象 | 値 | 省略時 |
+| :--- | :--- | :--- | :--- |
+| `title` | 両方 | タイトル | 必須 |
+| `status` | タスク | `todo`、`on_going`、`done`、`on_hold`、`cancelled` | `todo` |
+| `date` | 両方 | `YYYY-MM-DD`、`today`、`tomorrow`。タスクは`none`（未定）も可 | タスクは未定、予定は`today` |
+| `due` | タスク | `YYYY-MM-DD`または`"YYYY-MM-DD HH:MM"`、`today`、`tomorrow` | なし |
+| `parent` | タスク | 未完了の親タスクのタイトルまたはパス | なし |
+| `start` | 予定 | `HH:MM`または`"YYYY-MM-DD HH:MM"`。`all-day`では日付 | `09:00` |
+| `end` | 予定 | `start`と同じ形式。`all-day`では最終日（その日を含む） | 開始の1時間後。`all-day`では開始日と同じ日 |
+| `all-day` | 予定 | 値なし | オフ |
+| `reminders` | 予定 | 開始何分前か（`10,60`など）、または`none` | 設定の既定リマインダー |
+| `project` | 両方 | 進行中のプロジェクトのタイトルまたはパス | なし |
+| `memo` | 両方 | テキスト。`\n`で改行 | なし |
+| `google` | 両方 | `true`、`false` | 接続中は`true` |
+| `format` | 両方 | `text`、`json` | `text` |
+
+- Vaultを指定するには、`obsidian`の直後に`vault="My Vault"`を付けます。
+- 空白を含む値は引用符で囲んでください。パラメータ名の誤りや存在しないプロジェクトがあると何も作成せず、`Error:`で始まるメッセージを返します。CLIの終了コードは失敗時も0なので、この文字列で判定してください。
+- `google: queued`は、まもなくGoogleへ送信することを示します。同期の問題は**設定 → Daylight**に表示されます。
+
+AIエージェントに使わせるには、`CLAUDE.md`や`AGENTS.md`などの指示に次のように書きます。
+
+```text
+タスクや予定の追加には `obsidian daylight:add-task` と `obsidian daylight:add-event` を使う。パラメータは `obsidian help daylight:add-event` で確認する。ノートを直接作成しない。
+```
+
 ## 知っておくと便利なこと
 
 - **テンプレートの展開範囲：** 同梱テンプレートの日付・frontmatter用トークンに対応しています。任意のTemplater JavaScriptは実行しません。

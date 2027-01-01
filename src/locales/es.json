@@ -38,6 +38,7 @@
   "開始": "Inicio",
   "終了": "Fin",
   "締切": "Fecha límite",
+  "締切の時刻（省略可）": "Hora límite (opcional)",
   "プロジェクト": "Proyecto",
   "未設定": "Sin definir",
   "親タスク": "Tarea principal",

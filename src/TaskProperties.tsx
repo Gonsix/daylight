@@ -3,9 +3,10 @@ import { t, useLanguage } from './i18n';
 import React, { useEffect, useRef, useState } from 'preact/compat';
 import { parseYaml, stringifyYaml } from 'obsidian';
 import { DaylightStore } from './store';
-import { dateTime, dateValue, formatDuration, isStatus, Item, STATUS } from './model';
+import { dateTime, dateValue, formatDuration, isStatus, Item, STATUS, validDay } from './model';
 import { legacyWorkFields, retiredTaskFields, localDateTime, PROPERTY_LABELS, PropertyChanges, propertyType, serializeSessionDrafts, SessionDraft, sessionDraftDuration, sessionDraftsFromProperties, TASK_FIELDS, TaskSnapshot } from './task';
 import { submitOnCommandEnter } from './shortcuts';
+import { DueInput } from './DueInput';
 import { validateTitle } from './create';
 
 type SessionRow = SessionDraft & { id: number };
@@ -96,6 +97,8 @@ export function TaskProperties({ item, store, revision, onSaved, actions, memoSe
         <button type="button" className="daylight-add-session" onClick={()=>mutateSessions(rows=>[...rows,{id:nextRowId.current++,start:'',end:''}])}>{t("＋ セッションを追加")}</button>
       </div>;
     }
+    if(key==='due'&&kind==='datetime')return <div className="daylight-form-field daylight-property-field" key={key}><span>{label}</span>
+      <DueInput value={typeof current==='string'&&validDay(current)?current:localDateTime(current)} onChange={next=>change(key,next||null)} /></div>;
     let control:React.ReactNode;
     if(kind==='status')control=<select value={text} aria-label={label} onChange={e=>change(key,e.currentTarget.value)}>
       {!isStatus(text)&&<option value={text}>{text||t("未設定")}</option>}{Object.entries(STATUS).map(([id,s])=><option key={id} value={id}>{s.label}</option>)}</select>;

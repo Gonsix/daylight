@@ -145,6 +145,44 @@ For a specific day, use a quoted date such as `date: "2026-11-13"`.
 
 If you omit `date`, notes in `daily_notes/01_daily/YYYY-MM-DD.md` use the date in their filename; other notes show today. The older `vault-dashboard` code block is also supported.
 
+## Add tasks and events from the command line
+
+With Obsidian **1.12.2 or later** and the [Obsidian CLI](https://obsidian.md/cli) turned on, scripts and AI agents can add items while Obsidian is running. They are ordinary Daylight notes, and sync to Google like items created in the app.
+
+```sh
+obsidian daylight:add-task title="Write the report" date=tomorrow project="Website"
+obsidian daylight:add-event title="Team meeting" date=2027-01-05 start=14:00 end=15:00
+obsidian daylight:add-event title="Trip" all-day start=2027-01-05 end=2027-01-07
+```
+
+Only `title` is required. A task gets no date unless you give one; the other defaults match the forms in the app.
+
+| Parameter | Command | Value | Default |
+| :--- | :--- | :--- | :--- |
+| `title` | both | Title | Required |
+| `status` | task | `todo`, `on_going`, `done`, `on_hold`, `cancelled` | `todo` |
+| `date` | both | `YYYY-MM-DD`, `today`, `tomorrow`; for tasks also `none` | Tasks: none. Events: `today` |
+| `due` | task | `YYYY-MM-DD` or `"YYYY-MM-DD HH:MM"`, `today`, `tomorrow` | None |
+| `parent` | task | Title or note path of an active task | None |
+| `start` | event | `HH:MM` or `"YYYY-MM-DD HH:MM"`; a date with `all-day` | `09:00` |
+| `end` | event | Same as `start`; the last day, inclusive, with `all-day` | One hour after the start, or the same day with `all-day` |
+| `all-day` | event | No value | Off |
+| `reminders` | event | Minutes before the start, such as `10,60`, or `none` | The reminder in settings |
+| `project` | both | Title or note path of an active project | None |
+| `memo` | both | Text; `\n` starts a new line | None |
+| `google` | both | `true`, `false` | `true` while connected |
+| `format` | both | `text`, `json` | `text` |
+
+- Put `vault="My Vault"` right after `obsidian` to choose a vault.
+- Quote values that contain spaces. A misspelled parameter or an unknown project creates nothing and returns a message starting with `Error:`. Check for that text, because the CLI exits with code 0 either way.
+- `google: queued` means the item will be sent shortly. Sync problems appear in **Settings → Daylight**.
+
+To let an AI agent use these commands, add a line like this to its instructions (for example `CLAUDE.md` or `AGENTS.md`):
+
+```text
+To add a task or an event, run `obsidian daylight:add-task` or `obsidian daylight:add-event`. Run `obsidian help daylight:add-event` for the parameters. Do not create the notes directly.
+```
+
 ## Useful to know
 
 - **Dates use your device's local time zone.** A scheduled date and a deadline are separate fields.

@@ -6,7 +6,7 @@ import { childTasks, canParent } from './hierarchy';
 import { isTaskRunning, workDuration } from './execution';
 import { DaylightStore } from './store';
 import { orderedTasks } from './order';
-import { carryovers, completedTasks, dayKey, filterTasks, isStatus, Item, itemSessions, localTimestamp, STATUS, Status, TaskTab, timeLabel } from './model';
+import { carryovers, completedTasks, dayKey, filterTasks, isStatus, Item, itemSessions, localTimestamp, STATUS, Status, TaskTab, timeLabel, dueLabel } from './model';
 
 const KANBAN_VAR: Record<Status, string> = {
   todo: 'var(--daylight-kanban-todo)',
@@ -223,7 +223,7 @@ export function Kanban({ items, allItems = items, store, onSelect, onAddTask, on
               {displayEnd != null ? <time dateTime={localTimestamp(displayEnd)} aria-label={t("作業終了")}>{timeLabel(displayEnd)}</time> : <span aria-label={t("作業終了未設定")}>--:--</span>}
               {sessions.length > 1 && <span className="daylight-work-sessions-count">{t("/ 計")}{sessions.length}{t("回")}</span>}
             </span>}
-            {item.due !== null && <span className="daylight-kanban-meta">{t("締切")}{' '}{dayKey(item.due)} {timeLabel(item.due)}</span>}
+            {item.due !== null && <span className="daylight-kanban-meta">{t("締切")}{' '}{dueLabel(item)}</span>}
             {workDuration(item) && <span className="daylight-kanban-meta daylight-work-duration">{t("作業時間")}{' '}{workDuration(item)}</span>}
             {!!children.get(item.path)?.length && <div className="daylight-child-tasks">
               <button type="button" className="daylight-child-toggle" aria-expanded={!collapsed.has(item.path)} onClick={()=>setCollapsed(prev=>{const next=new Set(prev);if(next.has(item.path))next.delete(item.path);else next.add(item.path);return next;})}>{t("サブタスク")}{' '}{children.get(item.path)!.filter(child=>child.status==='done').length}/{children.get(item.path)!.length}<span aria-hidden="true">{collapsed.has(item.path) ? '›' : '⌄'}</span></button>

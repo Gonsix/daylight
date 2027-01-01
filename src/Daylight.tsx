@@ -14,7 +14,7 @@ import { openDeleteNoteModal } from './DeleteNoteModal';
 import { Kanban, kanbanTasks } from './Kanban';
 import { TaskProperties, type TaskSaveRef } from './TaskProperties';
 import { handleAppCommandEnterKeyDown, handleAppCommandFKeyDown, handleAppEscapeKeyDown, resolveDashboardEscape } from './shortcuts';
-import { centeredScrollTop, dayKey, dayStart, hasSchedule, isActive, isStatus, Item, moveDay, STATUS, Status, TaskTab, timeline, timelineCandidates, timeLabel } from './model';
+import { centeredScrollTop, dayKey, dayStart, hasSchedule, isActive, isStatus, Item, moveDay, STATUS, Status, TaskTab, timeline, timelineCandidates, timeLabel, dueLabel } from './model';
 import { useTheme, type ThemeId } from './theme';
 
 export type EscapeHandlerRef = { current: (() => void) | null };
@@ -216,7 +216,7 @@ function Details({ item, store, draft, onDraft, onSaved, onClose, onDeleted, rev
           {item.start !== null && <><dt>{t("開始")}</dt><dd>{dayKey(item.start)} {timeLabel(item.start)}</dd></>}
           {item.end !== null && <><dt>{t("終了")}</dt><dd>{dayKey(item.end)} {timeLabel(item.end)}</dd></>}
         </>}
-      {item.due !== null && <><dt>{t("締切")}</dt><dd>{dayKey(item.due)} {timeLabel(item.due)}</dd></>}
+      {item.due !== null && <><dt>{t("締切")}</dt><dd>{dueLabel(item)}</dd></>}
     </dl>
     {memoSection}
     </>}

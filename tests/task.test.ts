@@ -20,7 +20,10 @@ test('due stays independent of the target date and legacy schedules are ignored'
   assert.equal(result.properties.target_date,null);assert.equal(result.properties.due,'2026-11-08T12:07:00');
   assert.equal(result.properties.schedule_start,null);
   assert.equal(result.properties.schedule_end,null);
-  assert.throws(()=>mergeTaskProperties(content(),snapshot,{due:'2026-11-08'},yaml),/日付と時刻/);
+  assert.equal(mergeTaskProperties(content(),snapshot,{due:'2026-11-08'},yaml).properties.due,'2026-11-08');
+  assert.throws(()=>mergeTaskProperties(content(),snapshot,{due:'2026-02-30'},yaml),/日付と時刻/);
+  assert.throws(()=>mergeTaskProperties(content(),snapshot,{'completed at':'2026-11-08'},yaml),/日付と時刻/);
+  assert.equal(propertyType('due','2026-11-08'),'datetime');
 });
 test('same-field conflicts are refused, while other properties and newly appended body text are merged',()=>{
   assert.throws(()=>mergeTaskProperties(content({...properties,status:'done'}),snapshot,{status:'on_going'},yaml),/更新されています/);

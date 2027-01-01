@@ -28,7 +28,7 @@ export function taskValues(input: TaskInput) {
   const title = validateTitle(input.title);
   if (!isStatus(input.status)) throw new Error(t("状態を選択してください。"));
   if (input.targetDate && !validDay(input.targetDate)) throw new Error(t("予定日を確認してください。"));
-  const due = timestamp(input.due, t("締切"));
+  const due = validDay(input.due) ? input.due : timestamp(input.due, t("締切"));
   return { title, status: input.status, target_date: input.targetDate || null, due };
 }
 export function projectValues(input: ProjectInput) {

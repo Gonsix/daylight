@@ -4,7 +4,7 @@ import { App, Plugin, TAbstractFile, TFile, TFolder, parseYaml, stringifyYaml } 
 import { DaylightStorage } from './storage';
 import { orderedTasks, orderBetween } from './order';
 import { DEFAULT_REMINDER_MINUTES, EventInput, EventSnapshot, KEEP_PROJECT, allDayDates, eventDocument, readReminderMinutes, renderEvent, updateEventDocument, validateEvent } from './event';
-import { appendMemo, dateTime, dateValue, dayKey, isStatus, Item, itemSessions, Kind, notesText, parseWorkSessions, timeLabel, titleFor, WorkSession } from './model';
+import { appendMemo, dateTime, dateValue, dayKey, dayStart, isStatus, Item, itemSessions, Kind, notesText, parseWorkSessions, timeLabel, titleFor, validDay, WorkSession } from './model';
 import { mergeTaskProperties, PropertyChanges, TaskSnapshot, taskDocument } from './task';
 import { isFrontmatterRunning, isTaskRunning, pauseWork, recordWorkStatus } from './execution';
 import { TaskInput, ProjectInput, taskValues, projectValues, renderCreatedNote, validateTitle } from './create';
@@ -171,7 +171,7 @@ export class DaylightStore {
       const parentFile = parentLink ? this.app.metadataCache.getFirstLinkpathDest(parentLink[1],file.path) : null;
       return { path: file.path, title: titleFor(file.basename, kind), kind,
         status: this.overrides.get(file.path)?.status ?? raw, sortOrder, targetDate: dateValue(fm.target_date),
-        start: kind === 'task' ? null : dateTime(fm.schedule_start), end: kind === 'task' ? null : dateTime(fm.schedule_end), due: dateTime(fm.due),
+        start: kind === 'task' ? null : dateTime(fm.schedule_start), end: kind === 'task' ? null : dateTime(fm.schedule_end), ...this.deadline(fm.due),
         projectPath: linked?.path ?? null,
         projectLabel: target?.[2] || linked?.basename || target?.[1] || project,
         parentTaskPath: parentFile?.path ?? null, parentTaskLabel: parentLink?.[2] || (parentFile ? titleFor(parentFile.basename,'task') : parentLink?.[1]) || parent,
@@ -193,6 +193,10 @@ export class DaylightStore {
           };
         })(),
       };
+  }
+  private deadline(value: unknown): Pick<Item, 'due' | 'dueDateOnly'> {
+    if (typeof value === 'string' && validDay(value)) return { due: dayStart(value), dueDateOnly: true };
+    return { due: dateTime(value) };
   }
   private file(path: string): TFile {
     const file = this.app.vault.getAbstractFileByPath(path);

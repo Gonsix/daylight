@@ -1,5 +1,5 @@
 import * as i18n from '../src/i18n';
-import type { Item } from '../src/model';
+import { dueLabel, type Item } from '../src/model';
 i18n.setLanguage('ja');
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -706,4 +706,13 @@ test('sidebar updateTask renames task titles, prevents collisions, keeps subfold
   assert.equal(task.path, prevPath);
   assert.equal(bodies.get(task.path), prevContent);
   assert.equal(fm.get(task.path).due, '2026-11-12T15:00:00');
+});
+
+test('a deadline without a time is stored and read back as a date', async () => {
+  const {store,fm}=await fixture();
+  const input={title:'Dated',status:'todo',targetDate:'2026-11-06',projectPath:'',parentPath:'',memo:''};
+  const dated=await store.createTask({...input,due:'2026-11-10'}),timed=await store.createTask({...input,due:'2026-11-10T00:00'});
+  assert.equal(fm.get(dated.path).due,'2026-11-10');assert.equal(fm.get(timed.path).due,'2026-11-10T00:00:00');
+  const read=(path:string)=>store.items().find((i:any)=>i.path===path);
+  assert.equal(dueLabel(read(dated.path)),'2026-11-10');assert.equal(dueLabel(read(timed.path)),'2026-11-10 00:00');
 });

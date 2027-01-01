@@ -12,6 +12,8 @@ export interface WorkSession { start: number; end: number | null; }
 export interface Item {
   path: string; title: string; kind: Kind; status: string; targetDate: string; sortOrder?: number | null;
   start: number | null; end: number | null; due: number | null;
+  /** The deadline is a date without a time; `due` is then the start of that day. */
+  dueDateOnly?: boolean;
   projectPath: string | null; projectLabel: string; archived: boolean;
   parentTaskPath?: string | null; parentTaskLabel?: string;
   completedAt?: number | null;
@@ -88,6 +90,10 @@ export function dateTime(value: unknown): number | null {
 export function timeLabel(time: number): string {
   const d = new Date(time);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+export function dueLabel(item: Item): string {
+  if (item.due === null) return '';
+  return item.dueDateOnly ? dayKey(item.due) : `${dayKey(item.due)} ${timeLabel(item.due)}`;
 }
 export function localTimestamp(time=Date.now()):string {
   return `${dayKey(time)}T${timeLabel(time)}:${String(new Date(time).getSeconds()).padStart(2,'0')}`;

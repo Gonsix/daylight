@@ -5,6 +5,7 @@ type Root = ReturnType<typeof createRoot>;
 import { Modal, Notice } from 'obsidian';
 import { DaylightStore } from './store';
 import { ProjectInput, TaskInput, projectValues, taskValues } from './create';
+import { DueInput } from './DueInput';
 import { isActive, STATUS, Status } from './model';
 import { submitOnCommandEnter } from './shortcuts';
 import { bindThemeAttribute, getTheme, useTheme } from './theme';
@@ -51,7 +52,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
         </select></label>
       </div>
       {isTask && <>
-        {field('due',t("締切"),'datetime-local')}
+        <div className="daylight-form-field"><span>{t("締切")}</span><DueInput value={task.due} onChange={value => set('due',value)} /></div>
         <label className="daylight-form-field"><span>{t("プロジェクト")}</span><select value={task.projectPath} onChange={e => set('projectPath',e.currentTarget.value)}>
           <option value="">{t("未設定")}</option>{projects.map(i => <option key={i.path} value={i.path}>{i.title}</option>)}
         </select></label>

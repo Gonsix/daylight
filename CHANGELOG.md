@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Add tasks and events from the command line with `obsidian daylight:add-task` and `obsidian daylight:add-event`, so scripts and AI agents can use them. Items sync to Google like those created in the app. Requires Obsidian 1.12.2 or later with the Obsidian CLI turned on.
+- A task deadline can now be a date without a time.
+
 ## 0.6.5
 
 - Select several projects to show the tasks of all of them on the board. Click a project again or use its chip to remove it, or press Esc to clear the selection.

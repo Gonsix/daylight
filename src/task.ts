@@ -72,7 +72,7 @@ export function propertyType(key:string,value:unknown,declared=''):string {
   if(type==='checkbox')return 'boolean';
   if(['yaml','list','boolean'].includes(type))return type;
   if(type==='date')return !value || (typeof value==='string' && validDay(value)) || value instanceof Date?'date':'text';
-  if(type==='datetime')return !value || dateTime(value)!==null?'datetime':'text';
+  if(type==='datetime')return !value || dateTime(value)!==null || (key==='due' && typeof value==='string' && validDay(value))?'datetime':'text';
   if(['number','text'].includes(type))return type;
   return 'text';
 }
@@ -102,7 +102,7 @@ export function mergeTaskProperties(content:string,snapshot:TaskSnapshot,changes
   }
   for(const key of ['due','completed at'])if(keys.includes(key)) {
     if(next[key]===null||next[key]==='')next[key]=null;
-    else {
+    else if(key!=='due'||typeof next[key]!=='string'||!validDay(next[key])) {
       const time=dateTime(next[key]);if(time===null)throw new Error(t("{0}は日付と時刻を指定してください。", PROPERTY_LABELS[key]));
       const seconds=Math.floor(time%60000/1000);
       next[key]=`${dayKey(time)}T${timeLabel(time)}:${String(seconds).padStart(2,'0')}`;
