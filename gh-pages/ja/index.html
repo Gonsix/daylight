@@ -57,12 +57,11 @@
         </ul>
         <figure class="shot">
           <div class="frame">
-            <picture>
-              <source srcset="../assets/media/overview.ja.webp" type="image/webp">
-              <img src="../assets/media/overview.ja.png" width="1280" height="790" alt="Daylightのダッシュボード。左に1日のタイムライン、右に未着手・進行中・完了の列があるかんばんボード、その下にプロジェクトのカードが並んでいます。">
-            </picture>
+            <video data-autoplay controls muted loop playsinline preload="metadata" width="1600" height="900" poster="../assets/media/overview-poster.webp" aria-describedby="overview-desc">
+              <source src="../assets/media/overview.mp4" type="video/mp4">
+            </video>
           </div>
-          <figcaption>架空のサンプルデータを表示したDaylightの画面です。Obsidianのテーマや画面サイズによって見た目が変わる場合があります。</figcaption>
+          <figcaption id="overview-desc">Daylightの全体デモ：タイムラインでの予定作成、かんばんボードでの作業時間記録、プロジェクト絞り込みまでをひとつの画面で（英語表示のデモ動画です）。</figcaption>
         </figure>
       </div>
     </section>
@@ -88,7 +87,7 @@
           </div>
           <figure class="media">
             <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="../assets/media/events-poster.webp" aria-describedby="events-desc"><source src="../assets/media/events.mp4" type="video/mp4"></video></div>
-            <figcaption id="events-desc">予定の作成：時間帯を選び、タイトル・時刻・プロジェクトを入力すると、タイムラインに表示されます（英語表示の画面です）。</figcaption>
+            <figcaption id="events-desc">タイムラインでの予定作成：時間帯をドラッグして選び、タイトルとプロジェクトを入力すると、予定がタイムラインに並びます（英語表示のデモ動画です）。</figcaption>
           </figure>
         </article>
 
@@ -105,7 +104,7 @@
           </div>
           <figure class="media">
             <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="../assets/media/tasks-poster.webp" aria-describedby="tasks-desc"><source src="../assets/media/tasks.mp4" type="video/mp4"></video></div>
-            <figcaption id="tasks-desc">タスクを開始し、別のタスクを進行中に移動、一時停止と再開をはさんで、合計45分・2回の作業で完了します。時計の進みはシミュレーションです（英語表示の画面です）。</figcaption>
+            <figcaption id="tasks-desc">タスクを別カードにドラッグしてサブタスク化し、作業開始・休憩をはさんで合計45分・2回の作業を完了すると、実際の作業時間がタイムラインに並びます（英語表示のデモ動画です）。</figcaption>
           </figure>
         </article>
 
@@ -122,7 +121,7 @@
           </div>
           <figure class="media">
             <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="../assets/media/projects-poster.webp" aria-describedby="projects-desc"><source src="../assets/media/projects.mp4" type="video/mp4"></video></div>
-            <figcaption id="projects-desc">3つのプロジェクトにまたがる9件のタスク。プロジェクトを選ぶとボードが絞り込まれ、解除すると9件すべてに戻ります（英語表示の画面です）。</figcaption>
+            <figcaption id="projects-desc">3つのプロジェクトにまたがる9件のタスク。プロジェクトを選ぶとボードが絞り込まれ、ワンクリックで切り替えや解除ができ、もとのMarkdownノートも開けます（英語表示のデモ動画です）。</figcaption>
           </figure>
         </article>
 

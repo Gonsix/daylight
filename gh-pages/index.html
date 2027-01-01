@@ -57,12 +57,11 @@
         </ul>
         <figure class="shot">
           <div class="frame">
-            <picture>
-              <source srcset="assets/media/overview.en.webp" type="image/webp">
-              <img src="assets/media/overview.en.png" width="1280" height="790" alt="The Daylight dashboard: a daily timeline on the left, a Kanban board with Todo, On going and Done columns on the right, and project cards below.">
-            </picture>
+            <video data-autoplay controls muted loop playsinline preload="metadata" width="1600" height="900" poster="assets/media/overview-poster.webp" aria-describedby="overview-desc">
+              <source src="assets/media/overview.mp4" type="video/mp4">
+            </video>
           </div>
-          <figcaption>Daylight with fictional sample data. Obsidian themes and screen sizes may change its appearance.</figcaption>
+          <figcaption id="overview-desc">Daylight overview: drag to schedule on the timeline, track work sessions on the Kanban board, and filter by project — all stored as Markdown notes.</figcaption>
         </figure>
       </div>
     </section>
@@ -88,7 +87,7 @@
           </div>
           <figure class="media">
             <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="assets/media/events-poster.webp" aria-describedby="events-desc"><source src="assets/media/events.mp4" type="video/mp4"></video></div>
-            <figcaption id="events-desc">Creating an event: select a range, enter a title, set the time and project, then see it on the timeline.</figcaption>
+            <figcaption id="events-desc">Scheduling on the timeline: drag across a time range, enter a title and project, and place the event right beside your tasks.</figcaption>
           </figure>
         </article>
 
@@ -105,7 +104,7 @@
           </div>
           <figure class="media">
             <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="assets/media/tasks-poster.webp" aria-describedby="tasks-desc"><source src="assets/media/tasks.mp4" type="video/mp4"></video></div>
-            <figcaption id="tasks-desc">Starting a task, moving another into progress, pausing and finishing with two sessions totalling 45 minutes. The clock is simulated.</figcaption>
+            <figcaption id="tasks-desc">Dragging a task onto another to nest it as a subtask, starting work, pausing for a break and finishing with two sessions totalling 45 minutes — plotted beside your plan on the timeline.</figcaption>
           </figure>
         </article>
 
@@ -122,7 +121,7 @@
           </div>
           <figure class="media">
             <div class="frame"><video data-autoplay controls muted loop playsinline preload="metadata" width="1280" height="960" poster="assets/media/projects-poster.webp" aria-describedby="projects-desc"><source src="assets/media/projects.mp4" type="video/mp4"></video></div>
-            <figcaption id="projects-desc">Nine tasks from three projects. Selecting each project filters the board; clearing the filter restores all nine.</figcaption>
+            <figcaption id="projects-desc">Nine tasks across three projects: click a project to focus the board, switch in a click, clear the filter, and open the underlying Markdown note.</figcaption>
           </figure>
         </article>
 
