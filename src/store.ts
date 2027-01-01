@@ -20,6 +20,7 @@ export class DaylightStore {
     defaultSync():boolean|undefined;
     created(file:TFile,kind:'task'|'event'):void;
     canDelete(path:string):boolean;
+    syncState(path:string):'queued'|'conflict'|'not synced'|'not connected';
     markDelete(path:string):{done():void; revert():void}|undefined;
   };
   async withGoogleWrite(work:()=>Promise<void>) {

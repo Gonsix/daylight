@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add tasks and events from the command line with `obsidian daylight:add-task` and `obsidian daylight:add-event`, so scripts and AI agents can use them. Items sync to Google like those created in the app. Requires Obsidian 1.12.2 or later with the Obsidian CLI turned on.
+- List, change and complete items from the command line with `daylight:list-tasks`, `daylight:list-events`, `daylight:update-task`, `daylight:complete-task` and `daylight:update-event`.
 - A task deadline can now be a date without a time.
 
 ## 0.6.5

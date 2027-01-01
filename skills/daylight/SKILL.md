@@ -1,9 +1,18 @@
 ---
 name: daylight
-description: 予定・イベント・タスク・TODOを追加（登録）するときに必ず使う。「予定を追加して」「明日14時に会議を入れて」「カレンダーに入れといて」「タスクを追加して」「〜までにやることを登録して」などの依頼が対象。まずObsidian CLIのDaylightコマンド（obsidian daylight:add-event / daylight:add-task）で登録し、CLIが使えない場合だけDaylightのテンプレートからノートを作る。コーディング作業中の進捗管理用TODOや、プログラムの定期実行には使わない。
+description: 予定・イベント・タスク・TODOの追加、確認、変更、完了に必ず使う。「予定を追加して」「明日14時に会議を入れて」「カレンダーに入れといて」「タスクを追加して」「〜のタスク完了にして」「終わった」「今日の予定は？」「残ってるタスクは？」「会議を16時に変更して」「締切を延ばして」などの依頼が対象。Obsidian CLIのDaylightコマンド（obsidian daylight:…）で操作し、Googleカレンダー・Google Tasksにも同期させる。追加だけは、CLIが使えない場合にDaylightのテンプレートからノートを作る。コーディング作業中の進捗管理用TODOや、プログラムの定期実行には使わない。
 ---
 
-# Daylightに予定・タスクを登録する
+# Daylightで予定・タスクを管理する
+
+| したいこと | コマンド |
+| --- | --- |
+| 追加 | `daylight:add-task`、`daylight:add-event` |
+| 一覧・確認 | `daylight:list-tasks`、`daylight:list-events` |
+| タスクの完了 | `daylight:complete-task` |
+| 変更 | `daylight:update-task`、`daylight:update-event` |
+
+一覧・変更・完了は「[確認・変更・完了](#確認変更完了)」を見る。次の「優先順位」から「手順2」までは追加の手順。
 
 ## 優先順位
 
@@ -16,10 +25,10 @@ CLIの結果によって次の行動を決める。**CLIは失敗しても終了
 
 | CLIの結果 | 次の行動 |
 | --- | --- |
-| `"created"`を含むJSON | 成功。テンプレートでは作らない |
-| `Command "daylight:…" not found`、`obsidian`コマンドがない、Obsidianに接続できない | Obsidianの起動とDaylightの有効化を確かめて1回だけ再実行する。だめなら手順2へ |
+| `"created"`か`"updated"`を含むJSON、または一覧 | 成功。テンプレートでは作らない |
+| `Command "daylight:…" not found`、`obsidian`コマンドがない、Obsidianに接続できない | Obsidianの起動とDaylightの有効化を確かめて1回だけ再実行する。だめなら、追加は手順2へ。一覧・変更・完了は行わず、状況を伝える |
 | `Vault not found` | `obsidian vaults`で名前を確かめて再実行する |
-| その他の`Error:`（値やプロジェクト名の誤りなど） | 何も作成されていない。値を直してCLIで再実行する。**手順2へ進まない** |
+| その他の`Error:`（値やプロジェクト名の誤りなど） | 何も作成・変更されていない。値を直してCLIで再実行する。**手順2へ進まない** |
 | タイムアウトなどで結果が不明 | 同じノートができていないか`Tasks`・`Events`フォルダを確認する。なければ再実行する |
 
 ## 登録する内容を決める
@@ -119,7 +128,7 @@ Vaultの`.obsidian/plugins/daylight/data.json`にある`rootFolder`がDaylight�
 
 - **終日の`schedule_end`は最終日の翌日0時にする。** 1月5〜7日なら`2027-01-05T00:00:00`から`2027-01-08T00:00:00`。
 - リンクは引用符で囲み、`.md`を付けない。リンク先のファイルがあることを確かめる。
-- この方法ではタスクを`todo`で作る。ほかの状態はDaylightの画面で変えてもらう。作業記録と完了日時は、画面で変更すると正しく付く。
+- この方法ではタスクを`todo`で作る。ほかの状態にするのは、CLIが使えるようになってからコマンドか画面で行う。
 - メモがあれば本文の`## Notes`に`- YYYY-MM-DD メモ`の形で書く。見出しがなければ末尾に作る。
 
 タスクの完成例:
@@ -167,8 +176,38 @@ project:
 
 この方法で作ったノートはGoogleに自動で送られない。必要なら、**設定 → Daylight → Google Calendar & Tasks**の**既存ノートを個別に送信**から送れることを伝える。あとからCLIで同じものを登録し直さない。二重登録になる。
 
+## 確認・変更・完了
+
+```sh
+# 今日までの未完了タスク（期限を過ぎたものも含む）
+obsidian daylight:list-tasks until=today format=json
+# 期間内の予定（省略すると今日）
+obsidian daylight:list-events from=2027-01-04 to=2027-01-10 format=json
+# 完了にする
+obsidian daylight:complete-task task="レポートを書く" format=json
+# 指定した項目だけを変える
+obsidian daylight:update-task task="レポートを書く" date=2027-01-06 due=none format=json
+obsidian daylight:update-event event="定例会議" start=16:00 format=json
+```
+
+| コマンド | パラメータ |
+| --- | --- |
+| `daylight:list-tasks` | `status`（`active`、`all`、各状態。省略時は未完了）、`date`（`none`で予定日なし）、`until`（その日以前）、`project`、`search` |
+| `daylight:list-events` | `date`、または`from`と`to`。`project`、`search` |
+| `daylight:complete-task` | `task`（必須）、`memo` |
+| `daylight:update-task` | `task`（必須）、`title`、`status`、`date`、`due`、`project`、`parent`、`memo` |
+| `daylight:update-event` | `event`（必須）、`title`、`date`、`start`、`end`、`all-day=true\|false`、`reminders`（`default`で設定値）、`project`、`memo` |
+
+- 対象はタイトルまたはノートのパスで指定する。ユーザーの言い方がタイトルと一致するとは限らないので、**変更・完了の前に一覧で探し、見つかった`path`を指定する。** 予定は`from`と`to`で広めに探す。
+- 候補が1つに絞れれば、確認せずに実行してよい。複数あって決められなければ、実行する前にユーザーに聞く。
+- 「今日のタスクは？」には`until=today`を使う。予定日のないタスクは含まれないので、`date=none`で別に調べる。
+- `none`で予定日、締切、プロジェクト、親タスクを空にする。`memo`は追記で、既存のメモは消えない。
+- 予定の`start`か`date`だけを変えると、長さは保たれる。終日の予定を時刻ありに戻すときは`all-day=false`と`start`を指定する。
+- 完了日時と作業記録はDaylightが記録する。ノートを直接編集して完了にしない。
+- 完了の取り消しは`update-task`の`status=todo`。Googleには同期されず、作業記録も消えるため、実行前に伝える。
+- `google`の`not synced`は連携していない項目、`conflict`は競合中でGoogleに送られない状態（Daylightの設定で解決する）、`not sent`はメモだけの変更を表す。
+- **削除はできない。** Daylightの画面から行ってもらう。ノートのファイルを直接削除してもGoogleの項目は消えない。
+
 ## 報告
 
 タイトル、日時、プロジェクトを短く報告する。CLIなら`google`の状態も伝える。テンプレートで作った場合は、CLIが使えなかった理由と、Googleに未送信であることを必ず伝える。
-
-このスキルの対象は追加だけ。ノートのファイルを直接削除してもGoogleの項目は消えないため、削除はDaylightの画面から行ってもらう。

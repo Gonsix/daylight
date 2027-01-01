@@ -145,9 +145,9 @@ For a specific day, use a quoted date such as `date: "2026-11-13"`.
 
 If you omit `date`, notes in `daily_notes/01_daily/YYYY-MM-DD.md` use the date in their filename; other notes show today. The older `vault-dashboard` code block is also supported.
 
-## Add tasks and events from the command line
+## Manage tasks and events from the command line
 
-With Obsidian **1.12.2 or later** and the [Obsidian CLI](https://obsidian.md/cli) turned on, scripts and AI agents can add items while Obsidian is running. They are ordinary Daylight notes, and sync to Google like items created in the app.
+With Obsidian **1.12.2 or later** and the [Obsidian CLI](https://obsidian.md/cli) turned on, scripts and AI agents can list, add and change items while Obsidian is running. They are ordinary Daylight notes, and sync to Google like items created in the app.
 
 ```sh
 obsidian daylight:add-task title="Write the report" date=tomorrow project="Website"
@@ -173,14 +173,32 @@ Only `title` is required. A task gets no date unless you give one; the other def
 | `google` | both | `true`, `false` | `true` while connected |
 | `format` | both | `text`, `json` | `text` |
 
+To find, change and complete items:
+
+```sh
+obsidian daylight:list-tasks until=today
+obsidian daylight:list-events from=2027-01-04 to=2027-01-10
+obsidian daylight:complete-task task="Write the report"
+obsidian daylight:update-task task="Write the report" date=2027-01-06 due=none
+obsidian daylight:update-event event="Team meeting" start=16:00
+```
+
+- `daylight:list-tasks` lists unfinished tasks. Narrow it with `status`, `date`, `until` (that day or earlier, including overdue), `project` or `search`.
+- `daylight:list-events` lists today unless you give `date`, or `from` and `to`.
+- Updates change only what you give. `none` clears a date, deadline, project or parent. Moving the start of an event keeps its length. `memo` adds to the notes.
+- Name an item by its title or note path. If several match, nothing changes and the paths are listed.
+- Delete items in the app. Removing a note file does not delete its Google item.
+
+General rules:
+
 - Put `vault="My Vault"` right after `obsidian` to choose a vault.
-- Quote values that contain spaces. A misspelled parameter or an unknown project creates nothing and returns a message starting with `Error:`. Check for that text, because the CLI exits with code 0 either way.
-- `google: queued` means the item will be sent shortly. Sync problems appear in **Settings → Daylight**.
+- Quote values that contain spaces. A misspelled parameter or an unknown project changes nothing and returns a message starting with `Error:`. Check for that text, because the CLI exits with code 0 either way.
+- `google: queued` means the item will be sent shortly. Reopening a completed task is not synced. Sync problems appear in **Settings → Daylight**.
 
 To let an AI agent use these commands, add a line like this to its instructions (for example `CLAUDE.md` or `AGENTS.md`):
 
 ```text
-To add a task or an event, run `obsidian daylight:add-task` or `obsidian daylight:add-event`. Run `obsidian help daylight:add-event` for the parameters. Do not create the notes directly.
+Manage tasks and events with the `obsidian daylight:` commands: list-tasks, list-events, add-task, add-event, update-task, complete-task and update-event. Run `obsidian help daylight:add-event` for the parameters of a command. Do not create or edit the notes directly.
 ```
 
 ## Useful to know

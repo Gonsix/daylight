@@ -640,7 +640,7 @@ test('DaylightView binds a Scope rooted at app.scope for Escape, sidebar Command
 test('CLI commands are registered only on versions that support them and wait for the notes',async()=>{
   assert.equal((await loadPlugin()).registrations.cli,undefined);
   const {registrations}=await loadPlugin(null,[],undefined,true);
-  assert.deepEqual(Object.keys(registrations.cli),['daylight:add-task','daylight:add-event']);
+  assert.deepEqual(Object.keys(registrations.cli),['daylight:list-tasks','daylight:list-events','daylight:add-task','daylight:add-event','daylight:update-task','daylight:complete-task','daylight:update-event']);
   let settled=false;
   const call=registrations.cli['daylight:add-task'].handler({title:'x',nope:'1'}).catch((e:Error)=>{settled=true;return e.message;});
   await new Promise(resolve=>setTimeout(resolve,0));

@@ -1,5 +1,6 @@
 import * as i18n from '../src/i18n';
-import { dueLabel, type Item } from '../src/model';
+import { dayKey, dueLabel, type Item } from '../src/model';
+import { completeTask, listEvents, listTasks, updateEvent, updateTask } from '../src/cli';
 i18n.setLanguage('ja');
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -715,4 +716,87 @@ test('a deadline without a time is stored and read back as a date', async () => 
   assert.equal(fm.get(dated.path).due,'2026-11-10');assert.equal(fm.get(timed.path).due,'2026-11-10T00:00:00');
   const read=(path:string)=>store.items().find((i:any)=>i.path===path);
   assert.equal(dueLabel(read(dated.path)),'2026-11-10');assert.equal(dueLabel(read(timed.path)),'2026-11-10 00:00');
+});
+
+const json=async(run:typeof listTasks,store:any,params:Record<string,string>={})=>JSON.parse(await run(store,{...params,format:'json'}));
+test('CLI lists filter tasks by status, date, project and title', async () => {
+  const {store,task}=await fixture();
+  const make=(title:string,more:object={})=>store.createTask({...taskInput,title,memo:'',projectPath:'',...more});
+  await make('Later',{targetDate:'2026-12-01',due:'2026-12-02'});await make('Someday',{targetDate:''});await make('Gone',{status:'done'});
+  const titles=async(params={})=>(await json(listTasks,store,params)).map((r:any)=>r.title);
+  assert.deepEqual(await titles(),['Task','Later','Someday']);
+  assert.deepEqual(await titles({status:'done'}),['Gone']);assert.equal((await titles({status:'all'})).length,4);
+  assert.deepEqual(await titles({date:'none'}),['Someday']);assert.deepEqual(await titles({date:'2026-12-01'}),['Later']);
+  assert.deepEqual(await titles({until:'2026-11-30'}),['Task']);assert.deepEqual(await titles({project:'P'}),['Task']);
+  assert.deepEqual(await titles({search:'LAT'}),['Later']);
+  const text=await listTasks(store,{search:'later'});assert.match(text,/^2026-12-01 \| todo \| Later \| due 2026-12-02 \| .*Later 2026-12-01\.md$/);
+  assert.equal(await listTasks(store,{search:'zzz'}),'No tasks found.');
+  await assert.rejects(listTasks(store,{status:'open'}),/status must be/);
+  await assert.rejects(listTasks(store,{date:'today',until:'today'}),/either date or until/);
+  assert.equal((await json(listTasks,store,{search:'Task'}))[0].path,task.path);
+});
+test('CLI lists events that overlap the requested days', async () => {
+  const {store}=await fixture();
+  const make=(title:string,start:string,end:string,allDay=false)=>store.createEvent({...eventInput,title,start,end,allDay,memo:''});
+  await make('Night','2026-11-06T22:00','2026-11-07T02:00');await make('Trip','2026-11-07','2026-11-09',true);await make('Other','2026-11-12T09:00','2026-11-12T10:00');
+  const titles=async(params:Record<string,string>)=>(await json(listEvents,store,params)).map((r:any)=>r.title);
+  assert.deepEqual(await titles({date:'2026-11-07'}),['Night','Trip']);assert.deepEqual(await titles({date:'2026-11-10'}),[]);
+  assert.deepEqual(await titles({from:'2026-11-09',to:'2026-11-12'}),['Trip','Other']);assert.deepEqual(await titles({}),[]);
+  const [trip]=await json(listEvents,store,{date:'2026-11-09'});assert.deepEqual([trip.start,trip.end,trip.allDay],['2026-11-07','2026-11-09',true]);
+  await assert.rejects(listEvents(store,{to:'2026-11-09'}),/to needs from/);
+  await assert.rejects(listEvents(store,{from:'2026-11-09',to:'2026-11-08'}),/must not be before/);
+});
+test('CLI changes only the given task properties and can clear them', async () => {
+  const {store,fm,bodies,task}=await fixture();
+  const out=await json(updateTask,store,{task:'task',title:'Renamed',date:'2026-11-20',due:'2026-11-21',project:'none',memo:'hello'});
+  assert.equal(out.updated,'task');assert.equal(out.path,'Daylight/Tasks/Renamed 2026-11-20.md');
+  const saved=fm.get(out.path);assert.deepEqual([saved.target_date,saved.due,saved.project,saved.status,saved.custom],['2026-11-20','2026-11-21',null,'todo','preserve']);
+  assert.match(bodies.get(out.path)!,/- existing[\s\S]*hello/);assert.equal(out.google,'not connected');
+  const cleared=await json(updateTask,store,{task:out.path,date:'none',due:'none',project:'P'});
+  assert.equal(cleared.path,'Daylight/Tasks/Renamed TBD.md');assert.deepEqual([cleared.date,cleared.due,cleared.project],[null,null,'[[Daylight/Projects/P]]']);
+  const before=bodies.get(task.path);
+  await assert.rejects(updateTask(store,{task:'Renamed'}),/Nothing to change/);
+  await assert.rejects(updateTask(store,{task:'Renamed',status:'finished'}),/status must be/);
+  await assert.rejects(updateTask(store,{task:'Nope',status:'done'}),/No task matches/);
+  await assert.rejects(updateTask(store,{task:'Renamed',parent:'Renamed'}),/循環/);
+  assert.equal(bodies.get(task.path),before);
+});
+test('CLI completion records the time, closes work and never repeats', async () => {
+  const {store,fm}=await fixture();
+  await updateTask(store,{task:'Task',status:'on_going'});
+  store.google={syncState:()=>'queued'};
+  const out=await json(completeTask,store,{task:'Task'}),saved=fm.get(out.path);
+  assert.deepEqual([out.status,out.google],['done','queued']);assert.equal(out.completed.slice(0,10),dayKey());
+  assert.match(saved.task_sessions[0],/\.\.\d{4}-/);
+  await assert.rejects(completeTask(store,{task:'Task'}),/already done/);
+  const reopened=await json(updateTask,store,{task:'Task',status:'todo'});assert.equal(reopened.completed,null);
+});
+test('a title shared by an active and a finished task means the active one; two active ones are refused', async () => {
+  const {store}=await fixture();
+  const make=(status:string)=>store.createTask({...taskInput,title:'Same',status,memo:''});
+  await make('done');const active=await make('todo');
+  assert.equal((await json(completeTask,store,{task:'Same'})).path,active.path);
+  await make('todo');await make('todo');
+  await assert.rejects(completeTask(store,{task:'Same'}),/Several tasks match/);
+});
+test('CLI moves events without changing what was not given', async () => {
+  const {store,fm,bodies}=await fixture();
+  await store.createEvent({...eventInput,title:'M',start:'2026-11-06T14:00',end:'2026-11-06T15:30',memo:'',reminderMinutes:[30]});
+  const change=async(params:Record<string,string>)=>{const r=await json(updateEvent,store,{event:'M',...params});return [r.start,r.end,r.allDay];};
+  assert.deepEqual(await change({start:'16:00'}),['2026-11-06T16:00','2026-11-06T17:30',false]);
+  assert.deepEqual(await change({date:'2026-11-08'}),['2026-11-08T16:00','2026-11-08T17:30',false]);
+  assert.deepEqual(await change({end:'18:00'}),['2026-11-08T16:00','2026-11-08T18:00',false]);
+  assert.deepEqual(await change({start:'2026-11-08 22:00',end:'2026-11-09 02:00'}),['2026-11-08T22:00','2026-11-09T02:00',false]);
+  assert.deepEqual(await change({end:'03:00'}),['2026-11-08T22:00','2026-11-09T03:00',false]);
+  assert.deepEqual(await change({start:'10:00',end:'11:00'}),['2026-11-08T10:00','2026-11-08T11:00',false]);
+  await assert.rejects(updateEvent(store,{event:'M',end:'09:00'}));
+  assert.deepEqual(await change({'all-day':'true',end:'2026-11-10'}),['2026-11-08','2026-11-10',true]);
+  assert.deepEqual(await change({date:'2026-11-20'}),['2026-11-20','2026-11-22',true]);
+  await assert.rejects(updateEvent(store,{event:'M','all-day':'false'}),/Give a start time/);
+  assert.deepEqual(await change({'all-day':'false',start:'09:00'}),['2026-11-20T09:00','2026-11-20T10:00',false]);
+  const out=await json(updateEvent,store,{event:'M',title:'N',reminders:'none',memo:'note'});
+  assert.equal(out.path,'Daylight/Events/N 2026-11-20.md');assert.equal(out.reminders,'none');
+  const saved=fm.get(out.path);assert.equal(saved.project,'[[Daylight/Projects/P]]');assert.deepEqual(saved.reminder_minutes,[30]);assert.match(bodies.get(out.path)!,/note/);
+  assert.deepEqual((await json(updateEvent,store,{event:'N',reminders:'default',project:'none'})).reminders,[10]);assert.equal(fm.get(out.path).project,null);
+  await assert.rejects(updateEvent(store,{event:'N'}),/Nothing to change/);
 });

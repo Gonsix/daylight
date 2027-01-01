@@ -145,9 +145,9 @@ date: today
 
 `date` を省略すると、`daily_notes/01_daily/YYYY-MM-DD.md` 内ではファイル名の日付、それ以外では今日を表示します。旧 `vault-dashboard` コードブロックも引き続き使用できます。
 
-## コマンドラインからタスクや予定を追加する
+## コマンドラインからタスクや予定を管理する
 
-Obsidian **1.12.2以降**で[Obsidian CLI](https://obsidian.md/cli)を有効にすると、Obsidianの起動中に、スクリプトやAIエージェントから追加できます。画面から作った場合と同じノートになり、Googleにも同じように同期します。
+Obsidian **1.12.2以降**で[Obsidian CLI](https://obsidian.md/cli)を有効にすると、Obsidianの起動中に、スクリプトやAIエージェントから一覧・追加・変更ができます。追加したものは、画面から作った場合と同じノートになり、Googleにも同じように同期します。
 
 ```sh
 obsidian daylight:add-task title="レポートを書く" date=tomorrow project="Webサイト"
@@ -173,14 +173,32 @@ obsidian daylight:add-event title="旅行" all-day start=2027-01-05 end=2027-01-
 | `google` | 両方 | `true`、`false` | 接続中は`true` |
 | `format` | 両方 | `text`、`json` | `text` |
 
+一覧、変更、完了には次のコマンドを使います。
+
+```sh
+obsidian daylight:list-tasks until=today
+obsidian daylight:list-events from=2027-01-04 to=2027-01-10
+obsidian daylight:complete-task task="レポートを書く"
+obsidian daylight:update-task task="レポートを書く" date=2027-01-06 due=none
+obsidian daylight:update-event event="定例会議" start=16:00
+```
+
+- `daylight:list-tasks`は未完了のタスクを表示します。`status`、`date`、`until`（その日以前。期限を過ぎたものも含む）、`project`、`search`で絞り込めます。
+- `daylight:list-events`は今日の予定を表示します。`date`、または`from`と`to`で日付を変えられます。
+- 変更されるのは指定した項目だけです。`none`で予定日、締切、プロジェクト、親タスクを空にできます。予定の開始を動かすと、長さはそのまま保たれます。`memo`はメモに追記します。
+- 対象はタイトルまたはノートのパスで指定します。複数一致した場合は何も変更せず、候補のパスを表示します。
+- 削除はDaylightの画面から行ってください。ノートのファイルを消しても、Google側の項目は消えません。
+
+共通の注意点:
+
 - Vaultを指定するには、`obsidian`の直後に`vault="My Vault"`を付けます。
-- 空白を含む値は引用符で囲んでください。パラメータ名の誤りや存在しないプロジェクトがあると何も作成せず、`Error:`で始まるメッセージを返します。CLIの終了コードは失敗時も0なので、この文字列で判定してください。
-- `google: queued`は、まもなくGoogleへ送信することを示します。同期の問題は**設定 → Daylight**に表示されます。
+- 空白を含む値は引用符で囲んでください。パラメータ名の誤りや存在しないプロジェクトがあると何も変更せず、`Error:`で始まるメッセージを返します。CLIの終了コードは失敗時も0なので、この文字列で判定してください。
+- `google: queued`は、まもなくGoogleへ送信することを示します。完了の取り消しは同期されません。同期の問題は**設定 → Daylight**に表示されます。
 
 AIエージェントに使わせるには、`CLAUDE.md`や`AGENTS.md`などの指示に次のように書きます。
 
 ```text
-タスクや予定の追加には `obsidian daylight:add-task` と `obsidian daylight:add-event` を使う。パラメータは `obsidian help daylight:add-event` で確認する。ノートを直接作成しない。
+タスクと予定の管理には `obsidian daylight:` のコマンド（list-tasks、list-events、add-task、add-event、update-task、complete-task、update-event）を使う。パラメータは `obsidian help daylight:add-event` のように確認する。ノートを直接作成・編集しない。
 ```
 
 ## 知っておくと便利なこと

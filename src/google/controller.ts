@@ -329,6 +329,13 @@ export class GoogleController {
     const plan = deletionPlan(link,shared);
     return plan && link ? {id,link,plan} : undefined;
   }
+  /** What happens to an edit of this note, for the CLI to report. */
+  syncState(path:string) {
+    if (!this.enabled()) return 'not connected' as const;
+    const id = this.vault.id(path), link = id ? this.config.links[id] : undefined;
+    if (!link || link.removed || link.readonly) return 'not synced' as const;
+    return link.conflict ? 'conflict' as const : 'queued' as const;
+  }
   canDelete(path:string) { return this.deletion(path)?.plan === 'delete'; }
   /**
    * Call before trashing a note. Run done() after the note is trashed, or revert() if trashing fails.
