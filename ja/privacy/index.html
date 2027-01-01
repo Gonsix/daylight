@@ -33,7 +33,7 @@
   <main id="main" class="prose">
     <article class="narrow">
       <h1>プライバシーポリシー</h1>
-      <p class="meta">施行日：2026年12月18日</p>
+      <p class="meta">施行日：2027年1月1日</p>
 
       <p>Daylightは、Gonsix（以下「開発者」）が開発する、無料でオープンソースの<a href="https://obsidian.md/">Obsidian</a>用プラグインです。本ポリシーでは、Daylightが扱う情報（Googleアカウントと接続した場合のGoogleのデータを含む）と、本ウェブサイトの仕組みについて説明します。英語版と内容に相違がある場合は、<a href="../../privacy/" hreflang="en" lang="en">英語版</a>が優先します。</p>
 
@@ -75,9 +75,9 @@
         <table class="scopes">
           <thead><tr><th scope="col">権限（スコープ）</th><th scope="col">Daylightでの用途</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>events.<wbr>owned</code></th><td>選んだ1つのカレンダーの予定を読み取り、Daylightから同期する予定をそのカレンダーで作成・更新・削除します。Googleの予定を削除するのは、削除を指示したときだけです。</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>events.<wbr>owned</code></th><td>選んだ1つのカレンダーの予定を読み取り、Daylightから同期する予定をそのカレンダーで作成・更新・削除します。Googleの予定を削除するのは、連携中のノートをDaylightで削除したときだけです。</td></tr>
             <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>calendarlist.<wbr>readonly</code></th><td>所有するカレンダーを一覧にして選べるようにし、接続のたびにアカウントとカレンダーが変わっていないことを確認します。</td></tr>
-            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>tasks</code></th><td>送ることを選んだタスクをデフォルトのタスクリストに作成・更新し、完了しているかどうかを読み取ります。</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>tasks</code></th><td>同期するタスクをデフォルトのタスクリストに作成・更新・削除します。また、リスト内のタスクを読み取り、新しいタスクの取り込みと、変更・完了・削除の反映に使います。</td></tr>
           </tbody>
         </table>
       </div>
@@ -88,11 +88,11 @@
         <li><strong>Googleアカウントのメールアドレス</strong>（メインのカレンダーのID）：接続中のアカウントを表示し、別のアカウントで接続された場合に同期を止めるために使います。</li>
         <li><strong>カレンダーの一覧</strong>（カレンダーのID・名前・メインのカレンダーかどうか・アクセス権限）：所有するカレンダーを選べるようにするために使います。</li>
         <li><strong>選んだカレンダーの予定</strong>（過去30日から今後180日までの予定とその変更）：タイトル、開始・終了日時、終日かどうか、タイムゾーン、説明欄、および繰り返しの予定か、ほかの参加者がいるか、ほかの人が主催しているか、特殊な種類の予定か。予定のノートを作成・更新し、Daylightから編集できる予定かどうかを判断するために使います。説明欄は、Daylightが追加した区間を更新するためだけに読み取り、Vaultには保存しません。</li>
-        <li><strong>Daylightが作成したタスク</strong>（タイトル・期日・メモ・完了状態・完了日時）：タスクとノートの内容を一致させるために使います。</li>
+        <li><strong>デフォルトのGoogle ToDoリストにあるタスク</strong>（Googleで作成したものを含みます。タイトル・期日・メモ・完了状態・完了日時・更新日時・削除の有無）：新しいタスクのノートを作成し、タスクとノートの内容を一致させるために使います。取り込みを始める前から変更のないタスクは、読み取りますが取り込みません。メモはDaylightの区間を更新するためだけに読み取り、Vaultには保存しません。</li>
       </ul>
 
       <h3 id="sent">2.3 Googleに送るデータ</h3>
-      <p>同期することを選んだ予定とタスクについて、タイトルと日付・日時を送ります。また、予定の説明欄やタスクのメモに、設定で選んだプロパティ（プロジェクト・状態・日付など）を含む <code>[Daylight]</code> の区間を追加する場合があります。ノートの本文、作業記録、内部の識別子、その他の独自プロパティは送りません。カレンダーを閲覧できる人には、予定の説明欄が見える場合があります。</p>
+      <p>接続中にDaylightで新しく作る予定とタスクは、初期設定で同期します。作成時に個別にオフにできます。既存のノートは、選んだものだけを送ります。同期する予定とタスクについて、タイトルと日付・日時を送ります。また、予定の説明欄やタスクのメモに、設定で選んだプロパティ（プロジェクト・状態・日付など）を含む <code>[Daylight]</code> の区間を追加する場合があります。この区間にはDaylightのランダムな識別子も含まれ、取り込んだ編集可能な予定とタスクにも追記します。連携中の項目をDaylightで削除すると、Googleからも削除します。ノートの本文、作業記録、その他の独自プロパティは送りません。カレンダーを閲覧できる人には、予定の説明欄が見える場合があります。</p>
 
       <h3 id="storage">2.4 Googleのデータの保存先</h3>
       <ul>
@@ -115,7 +115,7 @@
       <ul>
         <li><strong>Daylightで接続を解除する：</strong>設定 → Daylight → Google Calendar &amp; Tasks で「<strong>Disconnect</strong>」を選びます。同期を停止し、端末から更新トークンを削除して、Googleにアクセス権の取り消しを依頼します。</li>
         <li><strong>Googleアカウントで取り消す：</strong><a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a> から、いつでもDaylightのアクセスを削除できます。</li>
-        <li><strong>端末のデータを削除する：</strong>予定のために作られたノートは、ほかのノートと同じく、削除するまでVaultに残ります。Daylightのプラグインとそのノートを削除すると、端末上のDaylightのデータも削除されます。Googleに同期済みの予定やタスクは、Google側で削除するまでGoogleアカウントに残ります。</li>
+        <li><strong>端末のデータを削除する：</strong>予定やタスクのために作られたノートは、Googleで項目を削除した場合も含め、ほかのノートと同じく、削除するまでVaultに残ります。Daylightのプラグインとそのノートを削除すると、端末上のDaylightのデータも削除されます。Googleに同期済みの予定やタスクは、Google側で削除するか、接続中にDaylightで連携中の項目を削除するまで、Googleアカウントに残ります。</li>
       </ul>
       <p>開発者はあなたのデータを受け取らないため、開発者の側で削除が必要な情報はありません。</p>
 

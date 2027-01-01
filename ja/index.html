@@ -153,7 +153,7 @@
           <h2 id="google-title">GoogleカレンダーとGoogle ToDoリストとの同期</h2>
           <p class="status-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Daylightの次回リリースで提供予定</p>
           <p>GoogleカレンダーやGoogle ToDoリストとシームレスに連携するために、Google OAuthを使います。必要なのはGoogleにログインすることだけです。開発者はサーバーを持っていないため、あなたのデータが開発者に送られることはありません。</p>
-          <p>接続すると、Googleカレンダーの予定をDaylightのタイムラインに表示し、選んだ予定とタスクをGoogleに送れます。接続しなくても、Daylightのすべての機能を使えます。</p>
+          <p>接続すると、Googleカレンダーの予定をDaylightのタイムラインに表示し、新しい予定とタスクをGoogleと同期します（項目ごとにオフにできます）。接続しなくても、Daylightのすべての機能を使えます。</p>
         </div>
 
         <div class="two">
@@ -184,9 +184,9 @@
             <caption>Googleの同意画面に表示される権限です。Daylightはそれぞれをここに書いた目的にだけ使います。</caption>
             <thead><tr><th scope="col">権限</th><th scope="col">必要な理由</th></tr></thead>
             <tbody>
-              <tr><th scope="row">所有するカレンダーの予定の表示と編集<br><code>calendar.<wbr>events.<wbr>owned</code></th><td>選んだカレンダーの予定をタイムラインに取り込み、Daylightから同期する予定を作成・更新します。Googleの予定を削除するのは、削除を指示したときだけです。</td></tr>
+              <tr><th scope="row">所有するカレンダーの予定の表示と編集<br><code>calendar.<wbr>events.<wbr>owned</code></th><td>選んだカレンダーの予定をタイムラインに取り込み、Daylightから同期する予定を作成・更新します。Googleの予定を削除するのは、連携中のノートをDaylightで削除したときだけです。</td></tr>
               <tr><th scope="row">カレンダーの一覧の表示<br><code>calendar.<wbr>calendarlist.<wbr>readonly</code></th><td>所有するカレンダーを一覧にして選べるようにし、同期先のアカウントとカレンダーが変わっていないことを確認します。</td></tr>
-              <tr><th scope="row">タスクの作成・編集・表示<br><code>tasks</code></th><td>送ることを選んだタスクをデフォルトのGoogle ToDoリストに作成し、タイトル・期日・完了状態を最新に保ちます。Googleで完了したタスクは、Daylightでも完了にします。</td></tr>
+              <tr><th scope="row">タスクの作成・編集・表示<br><code>tasks</code></th><td>デフォルトのGoogle ToDoリストとタスクを同期します。Daylightからタスクを作成・更新・削除し、Googleで作成したタスクを取り込みます。Googleで完了したタスクは、Daylightでも完了にします。</td></tr>
             </tbody>
           </table>
         </div>

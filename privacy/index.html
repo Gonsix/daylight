@@ -33,7 +33,7 @@
   <main id="main" class="prose">
     <article class="narrow">
       <h1>Privacy Policy</h1>
-      <p class="meta">Effective December 18, 2026</p>
+      <p class="meta">Effective January 1, 2027</p>
 
       <p>Daylight is a free, open-source plugin for <a href="https://obsidian.md/">Obsidian</a>, developed by Gonsix (“we”, “us”). This policy explains what information the Daylight plugin handles, including data from your Google account when you choose to connect it, and how this website works.</p>
 
@@ -75,9 +75,9 @@
         <table class="scopes">
           <thead><tr><th scope="col">Permission (scope)</th><th scope="col">How Daylight uses it</th></tr></thead>
           <tbody>
-            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>events.<wbr>owned</code></th><td>Read events in the one calendar you select, and create, update or delete events there when you sync them from Daylight. Daylight deletes an event in Google only when you ask it to.</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>events.<wbr>owned</code></th><td>Read events in the one calendar you select, and create, update or delete events there when you sync them from Daylight. Daylight deletes an event in Google only when you delete its linked note from Daylight.</td></tr>
             <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>calendar.<wbr>calendarlist.<wbr>readonly</code></th><td>List the calendars you own so you can choose one, and confirm on each connection that the account and calendar have not changed.</td></tr>
-            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>tasks</code></th><td>Create and update the tasks you choose to send in your default task list, and read whether they have been completed.</td></tr>
+            <tr><th scope="row"><code>https://<wbr>www.<wbr>googleapis.<wbr>com/<wbr>auth/<wbr>tasks</code></th><td>Create, update and delete synced tasks in your default task list, and read tasks there to import new ones and reflect changes, completion and deletion.</td></tr>
           </tbody>
         </table>
       </div>
@@ -88,11 +88,11 @@
         <li><strong>Your Google account email address</strong> (the ID of your primary calendar) — to show which account is connected and to stop syncing if a different account is used.</li>
         <li><strong>Your calendar list</strong> (calendar IDs, names, whether a calendar is your primary one and your access level) — to let you choose a calendar you own.</li>
         <li><strong>Events in the selected calendar</strong> from the past 30 days to the next 180 days, and changes to them: title, start and end times, all-day setting, time zone and description, and whether an event repeats, has other attendees, is organized by someone else or is a special event type. Daylight uses this to create and update notes for your events and to decide whether an event can be edited from Daylight. The event description is read only to update Daylight’s own section and is not saved in your vault.</li>
-        <li><strong>Tasks created by Daylight</strong>: title, due date, notes, completion status and completion time — to keep the task and its note in sync.</li>
+        <li><strong>Tasks in your default Google Tasks list</strong>, including tasks you created in Google: title, due date, notes, completion status and time, last update time and whether the task was deleted — to create notes for new tasks and keep tasks and notes in sync. Tasks left unchanged since before importing began are read but not imported. Task notes are read only to update Daylight’s own section and are not saved in your vault.</li>
       </ul>
 
       <h3 id="sent">2.3 Data Daylight sends to Google</h3>
-      <p>For the events and tasks you choose to sync, Daylight sends their titles and dates or times. It can also add a section marked <code>[Daylight]</code> to the event description or task notes that contains the properties you select in settings, such as project, status and dates. Daylight does not send the body of your notes, your work-session history, internal identifiers or other custom properties. People who can view your calendar may be able to see event descriptions.</p>
+      <p>While you are connected, new events and tasks you create in Daylight sync by default; you can turn this off for each one when you create it. Existing notes are sent only when you choose them. For synced items, Daylight sends their titles and dates or times. It can also add a section marked <code>[Daylight]</code> to the event description or task notes that contains the properties you select in settings, such as project, status and dates. This section also contains a random Daylight identifier, which Daylight adds to imported events and tasks that it can edit. Deleting a linked item in Daylight also deletes it in Google. Daylight does not send the body of your notes, your work-session history or other custom properties. People who can view your calendar may be able to see event descriptions.</p>
 
       <h3 id="storage">2.4 Where Google data is stored</h3>
       <ul>
@@ -115,7 +115,7 @@
       <ul>
         <li><strong>Disconnect in Daylight:</strong> choose <strong>Disconnect</strong> in Settings → Daylight → Google Calendar &amp; Tasks. Daylight stops syncing, deletes the refresh token from your device and asks Google to revoke access.</li>
         <li><strong>Revoke in your Google Account:</strong> you can also remove Daylight’s access at any time at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
-        <li><strong>Delete local data:</strong> notes created for your events remain in your vault until you delete them, like any other note. Removing the Daylight plugin and its notes removes Daylight’s copies from your device. Events and tasks already synced to Google remain in your Google account until you delete them there.</li>
+        <li><strong>Delete local data:</strong> notes created for your events and tasks remain in your vault, even if the item is deleted in Google, until you delete them, like any other note. Removing the Daylight plugin and its notes removes Daylight’s copies from your device. Events and tasks already synced to Google remain in your Google account until you delete them there or delete the linked item in Daylight while connected.</li>
       </ul>
       <p>Because we never receive your data, we hold nothing about you that would need to be deleted.</p>
 
