@@ -13,10 +13,6 @@ except `404.html`, which uses `/daylight/`).
 
 ## Publish
 
-GitHub Pages serves the `gh-pages` branch, so a push to `main` alone does not change
-the site. After committing here, copy this folder to that branch from the repository root:
-
-```sh
-git fetch origin gh-pages
-git push origin "$(git commit-tree HEAD:gh-pages -p origin/gh-pages -m 'Publish website')":refs/heads/gh-pages
-```
+Push a change in this folder to `main`. The **Publish website** workflow
+(`.github/workflows/pages.yml`) deploys it to GitHub Pages. The old `gh-pages`
+branch is no longer used.

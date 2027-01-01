@@ -157,6 +157,7 @@ code { font-family: var(--mono); font-size: 0.88em; background: var(--surface-2)
   font-weight: 700; font-size: 0.9rem; background: var(--surface-2); border: 1px solid var(--border); color: var(--accent); }
 .steps strong { display: block; }
 .steps span { color: var(--muted); }
+.steps code.command { display: block; margin: 0.6rem 0; padding: 0.7rem 0.9rem; color: var(--text); line-height: 1.6; }
 .checklist { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.75rem; }
 .checklist li { display: grid; grid-template-columns: 22px 1fr; gap: 0.7rem; align-items: start; }
 .checklist svg { width: 22px; height: 22px; color: var(--accent); margin-top: 0.15em; }

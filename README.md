@@ -195,7 +195,15 @@ General rules:
 - Quote values that contain spaces. A misspelled parameter or an unknown project changes nothing and returns a message starting with `Error:`. Check for that text, because the CLI exits with code 0 either way.
 - `google: queued` means the item will be sent shortly. Reopening a completed task is not synced. Sync problems appear in **Settings → Daylight**.
 
-To let an AI agent use these commands, add a line like this to its instructions (for example `CLAUDE.md` or `AGENTS.md`):
+### Use it from an AI agent
+
+Add the [Daylight skill](skills/daylight/SKILL.md) (written in Japanese) to an agent such as Claude Code, then ask in your own words: “Add a meeting tomorrow at 2”, “What's left for today?” or “I finished the report”.
+
+```sh
+npx skills add Gonsix/daylight --skill daylight -g
+```
+
+If your agent does not support skills, add a line like this to its instructions (for example `AGENTS.md`):
 
 ```text
 Manage tasks and events with the `obsidian daylight:` commands: list-tasks, list-events, add-task, add-event, update-task, complete-task and update-event. Run `obsidian help daylight:add-event` for the parameters of a command. Do not create or edit the notes directly.

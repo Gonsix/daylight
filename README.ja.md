@@ -195,7 +195,15 @@ obsidian daylight:update-event event="定例会議" start=16:00
 - 空白を含む値は引用符で囲んでください。パラメータ名の誤りや存在しないプロジェクトがあると何も変更せず、`Error:`で始まるメッセージを返します。CLIの終了コードは失敗時も0なので、この文字列で判定してください。
 - `google: queued`は、まもなくGoogleへ送信することを示します。完了の取り消しは同期されません。同期の問題は**設定 → Daylight**に表示されます。
 
-AIエージェントに使わせるには、`CLAUDE.md`や`AGENTS.md`などの指示に次のように書きます。
+### AIエージェントから使う
+
+Claude Codeなどに[Daylightのスキル](skills/daylight/SKILL.md)を入れると、「明日14時に打ち合わせを入れて」「今日の残りのタスクは？」「レポート終わった」のように、普段の言葉で頼めます。
+
+```sh
+npx skills add Gonsix/daylight --skill daylight -g
+```
+
+スキルに対応していないAIには、`AGENTS.md`などの指示に次のように書きます。
 
 ```text
 タスクと予定の管理には `obsidian daylight:` のコマンド（list-tasks、list-events、add-task、add-event、update-task、complete-task、update-event）を使う。パラメータは `obsidian help daylight:add-event` のように確認する。ノートを直接作成・編集しない。

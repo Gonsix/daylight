@@ -29,6 +29,7 @@
       <nav class="nav" aria-label="Main">
         <a href="#features">Features</a>
         <a href="#google">Google Calendar</a>
+        <a href="#ai-agents">AI agents</a>
         <a href="#install">Install</a>
         <a href="privacy/">Privacy</a>
         <a href="https://github.com/Gonsix/daylight">GitHub</a>
@@ -151,7 +152,7 @@
         <div class="section-head">
           <span class="kicker">Optional</span>
           <h2 id="google-title">Sync with Google Calendar and Google Tasks</h2>
-          <p class="status-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Coming in the next release of Daylight</p>
+          <p class="status-note"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>Available now · Obsidian 1.11.4 or later</p>
           <p>Daylight uses Google OAuth to connect seamlessly with Google Calendar and Google Tasks. All you do is sign in with Google. We don’t run any server, so your data is never sent to us.</p>
           <p>Once connected, your Google Calendar events appear on the Daylight timeline, and new events and tasks sync with Google unless you turn that off for an item. Daylight works fully without it.</p>
         </div>
@@ -190,6 +191,38 @@
             </tbody>
           </table>
         </div>
+      </div>
+    </section>
+
+    <section class="section" id="ai-agents" aria-labelledby="ai-agents-title">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="kicker">AI agents</span>
+          <h2 id="ai-agents-title">Ask your AI agent to manage your day</h2>
+          <p>Tell an AI agent such as Claude Code what you need, in your own words. With the Daylight skill, it uses the Obsidian CLI to add, find, change and complete your tasks and events.</p>
+          <p>Items it adds are ordinary Daylight notes. If you have connected Google, they sync to Google Calendar and Google Tasks too.</p>
+        </div>
+
+        <div class="two">
+          <div>
+            <h3>What you can say</h3>
+            <ul class="checklist">
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M12 12.5v5M9.5 15h5"/></svg><span><strong>“Add a team meeting tomorrow from 2 to 3.”</strong><br>Adds the event to your timeline.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span><strong>“What’s left for today?”</strong><br>Lists unfinished tasks, including overdue ones.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span><strong>“Move Friday’s meeting to 4.”</strong><br>Changes the start and keeps the length.</span></li>
+              <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg><span><strong>“I finished the report.”</strong><br>Marks the task as done and records the time.</span></li>
+            </ul>
+          </div>
+          <div>
+            <h3>Set it up</h3>
+            <ol class="steps">
+              <li><div><strong>Turn on the Obsidian CLI</strong><span>In Obsidian on desktop, go to Settings → General and turn on Command line interface. It needs Obsidian installer 1.12.7 or later, and Daylight 0.6.6 or later.</span></div></li>
+              <li><div><strong>Add the Daylight skill</strong><span>With Node.js installed, run this in a terminal:<code class="command">npx skills add Gonsix/daylight --skill daylight -g</code>Or copy <a href="https://github.com/Gonsix/daylight/tree/main/skills/daylight">the skill folder from GitHub</a> into your agent’s skills folder.</span></div></li>
+              <li><div><strong>Ask your agent</strong><span>Keep Obsidian open and ask in plain words. The skill is written in Japanese, but you can ask in English.</span></div></li>
+            </ol>
+          </div>
+        </div>
+        <p class="note">Your agent can read the titles, dates and other details it looks up, and its provider handles them under its own terms. You can also run the commands yourself: see the <a href="https://github.com/Gonsix/daylight#manage-tasks-and-events-from-the-command-line">command reference</a>.</p>
       </div>
     </section>
 
