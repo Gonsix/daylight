@@ -28,8 +28,10 @@ export function properties(kind: Kind, fm: Fields, names: string[], id?:string):
   return lines.length === 1 ? '' : [...lines, '[/Daylight]'].join('\n');
 }
 
+// Rich-text editors can store line breaks as HTML.
+const lines = (text: string) => text.replace(/\r\n|<br\s*\/?>/gi,'\n');
 export function identity(text = '') {
-  const block = text.replace(/\r\n/g,'\n').match(/\[Daylight\]\n[\s\S]*?\n\[\/Daylight\]/)?.[0];
+  const block = lines(text).match(/\[Daylight\]\n[\s\S]*?\n\[\/Daylight\]/)?.[0];
   const id = block?.match(/^daylight-id: ([a-f0-9]{32})$/m)?.[1];
   return id ? {id,block} : undefined;
 }
@@ -45,7 +47,7 @@ export function mergeMemo(text: string, previous: string, next: string): string 
   if (start < 0 || end < start || text.lastIndexOf('[Daylight]') !== start || text.lastIndexOf('[/Daylight]') !== end)
     throw new Conflict();
   const after = end + '[/Daylight]'.length;
-  const current = text.slice(start,after).replace(/\r\n/g,'\n');
+  const current = lines(text.slice(start,after));
   if (current !== previous && current !== next) throw new Conflict();
   return text.slice(0,start) + next + text.slice(after);
 }
@@ -55,7 +57,7 @@ export interface Remote {
   id: string; etag: string; status?: string; summary?: string; description?: string;
   start?: GoogleTime; end?: GoogleTime; recurringEventId?: string; recurrence?: string[];
   organizer?: { self?: boolean }; attendees?: unknown[]; eventType?: string;
-  title?: string; notes?: string; completed?: string; deleted?: boolean; due?: string;
+  title?: string; notes?: string; completed?: string; deleted?: boolean; due?: string; updated?: string;
 }
 export interface Schedule { title: string; start: string; end: string; allDay: boolean; zone: string }
 export function schedule(title: string, fm: Fields): Schedule {

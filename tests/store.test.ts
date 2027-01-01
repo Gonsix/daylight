@@ -382,6 +382,26 @@ test('deletion rejects stale content, wrong identity, missing notes and trash fa
   assert.equal(bodies.get(task.path),snapshot.content); assert.equal(trashed.size,0);
 });
 
+test('deleting a note saves the Google deletion before trashing and reverts it when trashing fails', async () => {
+  const {store,task,trashed,app}=await fixture();
+  const log:string[]=[];
+  store.google={markDelete:(path:string)=>{log.push('mark:'+path+':'+trashed.size);return {done:()=>log.push('done:'+trashed.size),revert:()=>log.push('revert')};}};
+  const item=store.items().find((i:any)=>i.path===task.path);
+  const snapshot=await store.loadDeleteSnapshot(item);
+  const trash=app.fileManager.trashFile;
+  app.fileManager.trashFile=async()=>{throw new Error('trash unavailable');};
+  await assert.rejects(()=>store.deleteNote(snapshot),/trash unavailable/);
+  assert.deepEqual(log,['mark:'+task.path+':0','revert']);
+  log.length=0;
+  app.fileManager.trashFile=trash;
+  // A failure after the note is trashed must not report the deletion as failed.
+  store.google.markDelete=(path:string)=>{log.push('mark:'+path);return {done:()=>{log.push('done:'+trashed.size);throw new Error('storage full');},revert:()=>log.push('revert')};};
+  const error=console.error; console.error=()=>{};
+  try { await store.deleteNote(snapshot); } finally { console.error=error; }
+  assert.deepEqual(log,['mark:'+task.path,'done:1']);
+  assert.ok(trashed.has(task.path));
+});
+
 function firstStart(data:{task_sessions?:string[]}) {
   assert.ok(!Object.hasOwn(data,'task_start'));
   return data.task_sessions?.[0]?.split('..')[0] || null;

@@ -17,10 +17,10 @@ export interface DeleteSnapshot { path: string; kind: 'task' | 'project'; conten
 
 export class DaylightStore {
   google?: {
-    defaultSync(kind:'task'|'event'):boolean|undefined;
+    defaultSync():boolean|undefined;
     created(file:TFile,kind:'task'|'event'):void;
     canDelete(path:string):boolean;
-    markDelete(path:string):()=>void;
+    markDelete(path:string):{done():void; revert():void}|undefined;
   };
   async withGoogleWrite(work:()=>Promise<void>) {
     await this.queue('__event_mutations__',work);
@@ -153,7 +153,7 @@ export class DaylightStore {
       const kinds = (['task', 'event', 'project'] as Kind[]).filter(k => allTags.includes(k));
       if (kinds.length !== 1) return null;
       const kind = kinds[0];
-      if (kind === 'event' && fm.google_deleted === true) return null;
+      if (kind !== 'project' && fm.google_deleted === true) return null;
       if(this.storage.kind(file.path)!==kind)return null;
       const raw = kind !== 'event' && typeof fm.status === 'string' ? fm.status.trim() : '';
       const override = this.overrides.get(file.path);
@@ -378,7 +378,7 @@ export class DaylightStore {
       const file = this.file(snapshot.path), content = await this.app.vault.read(file);
       if (content !== snapshot.content) throw new Error(t("ノートが更新されています。削除画面を開き直してください。"));
       if (this.deletionKind(content) !== snapshot.kind) throw new Error(t("ノートの種類が変わっています。"));
-      await this.app.fileManager.trashFile(file);
+      await this.trashLinked(file);
       this.overrides.delete(snapshot.path); this.invalidate();
     }));
   }
@@ -548,14 +548,20 @@ export class DaylightStore {
     }));
     return result!;
   }
-  async deleteEvent(snapshot: EventSnapshot, alsoGoogle = false) {
+  /** Trash a note and queue the deletion of its linked Google item. */
+  private async trashLinked(file: TFile) {
+    const google = this.google?.markDelete(file.path);
+    try { await this.app.fileManager.trashFile(file); }
+    catch (error) { google?.revert(); throw error; }
+    // The note is gone. A failure here must not report the deletion as failed; the saved intent is retried.
+    try { google?.done(); } catch (error) { console.error('Daylight: could not queue the Google deletion', error); }
+  }
+  async deleteEvent(snapshot: EventSnapshot) {
     await this.queue('__event_mutations__', () => this.queue(snapshot.path, async () => {
       const file = this.file(snapshot.path), content = await this.app.vault.read(file);
       if (content !== snapshot.content) throw new Error(t("ノートが更新されています。予定を開き直してください。"));
       eventDocument(content, { parse: parseYaml, stringify: stringifyYaml });
-      const deleted = alsoGoogle ? this.google?.markDelete(snapshot.path) : undefined;
-      await this.app.fileManager.trashFile(file);
-      deleted?.();
+      await this.trashLinked(file);
       this.overrides.delete(snapshot.path); this.invalidate();
     }));
   }
@@ -579,7 +585,7 @@ export class DaylightStore {
     });
     return result!;
   }
-  async createTask(input: TaskInput, sync = this.google?.defaultSync('task')): Promise<TFile> {
+  async createTask(input: TaskInput, sync = this.google?.defaultSync()): Promise<TFile> {
     const { title, ...values } = taskValues(input);
     const file = await this.createNote('task', `${title} ${input.targetDate || 'TBD'}`, () => ({ ...values,
       project: this.projectLink(input.projectPath) || null,
@@ -595,7 +601,7 @@ export class DaylightStore {
       working_folder: input.workingFolder.trim() || null,
     }), input.memo, input.goal);
   }
-  async createEvent(input: EventInput, sync = this.google?.defaultSync('event')): Promise<TFile> {
+  async createEvent(input: EventInput, sync = this.google?.defaultSync()): Promise<TFile> {
     const checked = validateEvent(input);
     let result: TFile | undefined;
     await this.queue('__event_mutations__', async () => {

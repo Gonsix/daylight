@@ -75,6 +75,7 @@ for (const mode of ['desktop','bundled-id-only','personal','desktop-with-mobile-
     if(url.endsWith('/revoke'))return result({});
     assert.equal(headers.Authorization,'Bearer access-only');
     if(url.includes('calendarList'))return result({items:[{primary:true,accessRole:'owner',id:'abc',summary:'Work'}]});
+    if(url.includes('/tasks?'))return result({items:[]});
     if(url.includes('/events?'))return result({items:[event],nextSyncToken:'cursor'});
     if(url.endsWith('/events/row')){
       if (method==='PATCH') {

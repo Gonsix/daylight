@@ -1,8 +1,8 @@
 import { Notice, Platform, requestUrl, Setting, TFile, type Plugin } from 'obsidian';
 import { OAuthError, signIn, validId, type Login } from './desktop';
 import { AccountMismatch, Client, calendars, changes, eventPath, HttpError, type Calendar, type Transport } from './api';
-import { keys, type Kind, type Schedule } from './properties';
-import { Sync, type State } from './sync';
+import { keys, type Kind } from './properties';
+import { choices, deletionPlan, Sync, type Review, type State } from './sync';
 import { VaultNotes } from './vault';
 import { getLanguage, t } from '../i18n';
 import type { DaylightStore } from '../store';
@@ -60,6 +60,8 @@ export class GoogleController {
   private poll = 0;
   private push = 0;
   private retry = 0;
+  /** The pending retry must pull, even if only pushes failed or succeeded since. */
+  private retryPull = false;
   private failures = 0;
   private error = '';
   /** User's open/closed choice for the sync settings section; undefined follows the default. */
@@ -109,7 +111,11 @@ export class GoogleController {
   private cancelTimers() {
     host.clearTimeout(this.poll);
     host.clearTimeout(this.push);
+    this.clearRetry();
+  }
+  private clearRetry() {
     host.clearTimeout(this.retry);
+    this.retryPull = false;
   }
   private schedule() {
     host.clearTimeout(this.poll);
@@ -184,19 +190,24 @@ export class GoogleController {
     const issues = this.issues();
     await this.action(async ()=>{
       try {
-        const engine = new Sync(api,this.vault,this.config,()=>this.save(),()=>this.enabled() && api===this.client);
+        const engine = new Sync(api,this.vault,this.config,()=>this.save(),()=>this.enabled() && api===this.client,link=>this.failedDelete(link));
         await engine.run(pull,this.preview);
         this.preview = undefined;
-        this.failures = 0;
-        host.clearTimeout(this.retry);
+        // A successful push says nothing about a failed pull. Keep its retry, or polling would never resume.
+        if (pull || !this.retryPull) {
+          this.failures = 0;
+          this.clearRetry();
+        }
         if (pull) this.schedule();
       } catch (error) {
         this.preview = undefined;
         this.failures++;
-        host.clearTimeout(this.retry);
+        const retryPull = pull || this.retryPull;
+        this.clearRetry();
         if (!(error instanceof AccountMismatch) && !(error instanceof HttpError && error.status===401) && !this.stopped) {
           const delay = Math.min(300000,5000*2**Math.min(this.failures-1,6))+Math.random()*1000;
-          this.retry = host.setTimeout(()=>{void this.run(pull);},delay);
+          this.retryPull = retryPull;
+          this.retry = host.setTimeout(()=>{void this.run(retryPull);},delay);
         }
         throw error;
       }
@@ -204,7 +215,8 @@ export class GoogleController {
     if (!pull && (before !== this.config.last || issues !== this.issues())) this.refresh?.();
   }
   private issues() {
-    return Object.values(this.config.links).filter(link=>link.conflict || link.sending).map(link=>link.label).join(' · ');
+    return [...Object.values(this.config.links).filter(link=>link.conflict || link.sending).map(link=>link.label),
+      ...Object.values(this.config.skipped ?? {}),...Object.values(this.config.skippedTasks ?? {})].join(' · ');
   }
   hide() { this.refresh = undefined; }
   private desktopApp() {
@@ -287,6 +299,8 @@ export class GoogleController {
     api?.stop();
     this.secrets.set(this.desktop ? refreshKey : secret,'');
     this.config.enabled = false;
+    // Never run a deletion queued before disconnecting after a later reconnect. Keep the Google item instead.
+    for (const link of Object.values(this.config.links)) if (link.deleting) { link.deleting = false; link.removed = true; }
     this.choices = [];
     this.save();
     try { await api?.revoke(); }
@@ -302,24 +316,41 @@ export class GoogleController {
     this.queuePush();
   }
   // New notes are sent by default while connected; the create dialogs let people opt out per note.
-  defaultSync(_kind:Kind) {
+  defaultSync() {
     return this.enabled() ? true : undefined;
   }
   created(file:TFile,kind:Kind) {
     void this.enroll(file,kind).catch(error=>this.report(error));
   }
-  private calendarLink(path:string) {
-    const link = this.config.links[this.vault.id(path)];
-    return link?.kind === 'event' ? link : undefined;
+  private deletion(path:string) {
+    if (!this.enabled()) return undefined;
+    const id = this.vault.id(path), link = id ? this.config.links[id] : undefined;
+    const shared = !!id && this.store.storage.markdownFiles().some(file=>file.path !== path && this.vault.id(file.path) === id);
+    const plan = deletionPlan(link,shared);
+    return plan && link ? {id,link,plan} : undefined;
   }
-  canDelete(path:string) {
-    const link = this.calendarLink(path);
-    return this.enabled() && !!link?.remote && !link.readonly && !link.removed && !!link.etag;
-  }
+  canDelete(path:string) { return this.deletion(path)?.plan === 'delete'; }
+  /**
+   * Call before trashing a note. Run done() after the note is trashed, or revert() if trashing fails.
+   * The deletion intent is saved first, so it survives a failure after the note is gone.
+   */
   markDelete(path:string) {
-    const link = this.calendarLink(path);
-    if (!link || !this.canDelete(path)) throw new Error(label('Check Google sync settings.','Google連携の設定をご確認ください。'));
-    return ()=>{ link.deleting = true; this.save(); this.queuePush(); };
+    const target = this.deletion(path);
+    if (!target) return undefined;
+    const {id,link,plan} = target;
+    if (plan === 'forget') return {done:()=>{ delete this.config.links[id]; this.save(); }, revert:()=>{}};
+    if (plan === 'detach') return {done:()=>{ link.removed = true; link.conflict = false; this.save(); }, revert:()=>{}};
+    link.deleting = true;
+    this.save();
+    return {
+      done:()=>{ link.deleting = true; this.save(); this.queuePush(); },
+      revert:()=>{ link.deleting = false; this.save(); },
+    };
+  }
+  private failedDelete(link:{label:string}) {
+    if (this.stopped) return;
+    new Notice(label(`Could not delete “${link.label}” in Google. Delete it in Google if you no longer need it.`,
+      `「${link.label}」をGoogleで削除できませんでした。不要な場合はGoogle側で削除してください。`));
   }
 
   /** Connection and sync state shown in settings, so users can tell whether Google is connected. */
@@ -461,14 +492,23 @@ export class GoogleController {
       for (const link of Object.values(c.links)) {
         if (!link.conflict || !link.review) continue;
         const review = link.review;
-        const format = (s:Schedule) => [s.title,s.start,'–',s.end].join(' ');
+        // The status matters only when a cancelled task was completed in Google.
+        const cancelled = 'status' in review.local && review.local.status === 'cancelled';
+        const format = (side:Review['google']) => !side ? label('Deleted','削除済み')
+          : 'start' in side ? [side.title,side.start,'–',side.end].join(' ')
+          : [side.title || label('Untitled','タイトルなし'),side.targetDate ?? label('No date','日付なし'),
+            ...(!cancelled ? [] : side.status === 'cancelled' ? [label('Cancelled','中止')] : side.status === 'done' ? [label('Completed','完了')] : []),
+          ].join(' · ');
         const compare = row('Daylight · '+format(review.local),'Google · '+format(review.google));
         const resolve = (choice:'local'|'google')=>{
           review.choice = choice;
           void this.run(true);
         };
-        button(compare,label('Keep Google','Googleを優先'),()=>resolve('google'));
-        if (!link.readonly) button(compare,label('Keep Daylight','Daylightを優先'),()=>resolve('local'));
+        const allowed = choices(review,link.readonly);
+        if (allowed.google) button(compare,review.google ? label('Keep Google','Googleを優先')
+          : link.kind === 'event' ? label('Remove from timeline','タイムラインから外す') : label('Remove from Daylight','Daylightから外す'),()=>resolve('google'));
+        if (allowed.local) button(compare,review.google ? label('Keep Daylight','Daylightを優先')
+          : label('Create again in Google','Googleに作り直す'),()=>resolve('local'));
       }
     }
     row(label('Properties in notes and descriptions','メモ・説明欄のプロパティ'),

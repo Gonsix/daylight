@@ -1,7 +1,8 @@
 {
   "予定とタスクを同期します。編集可能な予定の説明欄にDaylight IDを追記します。接続はVaultごとに1台で行ってください。": "Sync events and tasks on one device per vault. Editable Calendar descriptions will include a Daylight ID.",
   "新規タスクをGoogle Tasksに送信（予定日があれば終日タスクとして表示）": "Send new tasks to Google Tasks. Dated tasks appear as all-day tasks.",
-  "Googleカレンダーからも削除": "Also delete from Google Calendar",
+  "連携中のGoogleの項目も削除します。": "The linked item in Google will also be deleted.",
+  "Googleからも削除する": "Delete here and in Google",
   "通知音の種類": "Notification tone",
   "通知音の音量": "Notification volume",
   "オリジナル": "Original",

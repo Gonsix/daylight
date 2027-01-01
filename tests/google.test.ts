@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import { changes, Client, eventPath, HttpError, taskPath, type GoogleApi } from '../src/google/api';
 import { Conflict, keys, mergeMemo, properties, taskBody, eventBody, remoteSchedule, type Fields, type Remote } from '../src/google/properties';
-import { Sync, type Notes, type Note, type State } from '../src/google/sync';
+import { deletionPlan, Sync, type Notes, type Note, type State } from '../src/google/sync';
 import { recordWorkStatus } from '../src/execution';
 import { localTimestamp } from '../src/model';
 
@@ -78,6 +78,7 @@ function fixture() {
       const note:Note = {id,title:s.title,kind:'event',path:'a.md',fm:{schedule_start:s.start,schedule_end:s.end,status:'todo'}};
       local.push(note); return note;
     },
+    async importTask(){throw new Error('unused');},
     async update(note,edit) {
       if(edit.task) {
         note.title=edit.task.title;
@@ -168,9 +169,95 @@ test('local event changes patch specific fields, preserve manual text, and enfor
   assert.equal(f.calls.at(-1)?.etag,row.etag);
   assert.match(f.rows.get('abc')!.description!,/^manual\n/);
   assert.equal(f.calls.at(-1)?.body?.summary,undefined);
+  // A deletion never reaches Google while a note with the ID is still in the vault.
+  f.state.links.abc.deleting=true;
+  await f.engine.run(false);
+  assert.ok(f.rows.has('abc'));
+  assert.equal(f.state.links.abc.deleting,false);
+  f.local.splice(f.local.indexOf(note),1);
   f.state.links.abc.deleting=true;
   await f.engine.run(false);
   assert.ok(!f.rows.has('abc'));
+});
+test('Google deletes recover from stale revisions and lost inserts, and give up visibly otherwise',async ()=>{
+  // A Google-side edit after the last sync changes the ETag. Re-read once and delete that revision.
+  // Calendar rejects a DELETE whose ETag is not the current revision.
+  const strict=(f:ReturnType<typeof fixture>)=>{
+    const api=(f.engine as unknown as {api:GoogleApi}).api, call=api.call.bind(api);
+    api.call=(async (path:string,method?:string,body?:Fields,etag?:string)=>{
+      if(method==='DELETE'&&etag!==f.rows.get(path.split('/').pop()!)?.etag) throw new HttpError(412);
+      return call(path,method,body,etag);
+    }) as GoogleApi['call'];
+    return api;
+  };
+  const a=fixture(),event=a.add('event');
+  await a.engine.run(false);
+  a.local.splice(a.local.indexOf(event),1);
+  a.rows.get('abc')!.etag='edited-in-google';
+  strict(a);
+  a.state.links.abc.deleting=true;
+  await a.engine.run(false);
+  assert.ok(!a.rows.has('abc'));
+  assert.equal(a.state.links.abc.removed,true);
+  // An event whose insert result was lost is addressed by its Daylight ID.
+  const b=fixture(),lost=b.add('event');
+  b.rows.set('abc',{id:'abc',etag:'e1',summary:'Plan'});
+  b.local.splice(b.local.indexOf(lost),1);
+  b.state.links.abc.deleting=true;
+  await b.engine.run(false);
+  assert.ok(!b.rows.has('abc'));
+  // A task whose insert result was lost is found by its marker in a full list, then deleted.
+  const c=fixture(),id='a'.repeat(32);
+  c.state.links[id]={kind:'task',label:'Plan',sending:true,deleting:true};
+  c.rows.set('remote-task',{id:'remote-task',etag:'t',title:'Plan',notes:properties('task',fm,keys.task,id)});
+  await c.engine.run(false);
+  assert.ok(c.rows.has('remote-task'),'a push without a full list must not guess');
+  await c.engine.run(true);
+  assert.ok(!c.rows.has('remote-task'));
+  assert.equal(c.state.links[id].removed,true);
+  // Nothing carries the ID: the insert never happened, so the link is dropped instead of becoming a conflict.
+  const d=fixture(),never=d.add('task');
+  d.local.splice(d.local.indexOf(never),1);
+  Object.assign(d.state.links.abc,{sending:true,deleting:true});
+  await d.engine.run(true);
+  assert.equal(d.state.links.abc,undefined);
+  // Read-only items and failures stop syncing, keep the Google item and tell the user.
+  const failed:string[]=[];
+  const e=fixture(),locked=e.add('event');
+  await e.engine.run(false);
+  e.local.splice(e.local.indexOf(locked),1);
+  const engine=new Sync(strict(e),{list:async()=>e.local,importEvent:async()=>{throw new Error('unused');},importTask:async()=>{throw new Error('unused');},update:async n=>n},
+    e.state,()=>{},()=>true,link=>failed.push(link.label));
+  e.rows.get('abc')!.etag='other';
+  e.rows.get('abc')!.organizer={self:false};
+  e.state.links.abc.deleting=true;
+  await engine.run(false);
+  assert.ok(e.rows.has('abc'));
+  assert.deepEqual(failed,['Plan']);
+  assert.equal(e.state.links.abc.deleting,false);
+  assert.equal(e.state.links.abc.removed,true);
+  assert.equal(e.state.links.abc.conflict,false);
+});
+test('deleting a task or moving an event in Daylight reaches Google',async ()=>{
+  const t=fixture(),task=t.add('task');
+  await t.engine.run(false);
+  assert.ok(t.rows.has('task1'));
+  t.local.splice(t.local.indexOf(task),1);
+  t.state.links.abc.deleting=true;
+  await t.engine.run(false);
+  assert.ok(!t.rows.has('task1'));
+  assert.equal(t.calls.at(-1)?.method,'DELETE');
+  assert.equal(t.calls.at(-1)?.etag,undefined);
+  assert.equal(t.state.links.abc.removed,true);
+  const e=fixture(),event=e.add('event');
+  await e.engine.run(false);
+  event.fm.schedule_start='2026-12-21T15:00:00';
+  event.fm.schedule_end='2026-12-21T16:30:00';
+  await e.engine.run(false);
+  const patch=e.calls.at(-1)!;
+  assert.equal(patch.method,'PATCH');
+  assert.match(JSON.stringify(patch.body),/15:00:00/);
+  assert.match(JSON.stringify(patch.body),/16:30:00/);
 });
 test('remote event imports once, preserves edits, deletion retains the local document',async ()=>{
   const f=fixture(),row=appointment();
@@ -219,13 +306,13 @@ test('event conflict selection is bound to the reviewed revisions',async ()=>{
   row.summary='Remote';
   row.etag='two';
   await f.engine.run(true);
-  assert.equal(link.review?.google.title,'Remote');
+  assert.equal(link.review?.google?.title,'Remote');
   link.review!.choice='local';
   row.etag='three';
   row.summary='Changed again';
   await f.engine.run(true);
   assert.equal(link.review?.choice,undefined);
-  assert.equal(link.review?.google.title,'Changed again');
+  assert.equal(link.review?.google?.title,'Changed again');
   link.review!.choice='google';
   await f.engine.run(true);
   assert.equal(note.title,'Changed again');
@@ -249,8 +336,10 @@ test('poll without changes does not read every linked event again',async ()=>{
   f.rows.clear();
   f.calls.length=0;
   await f.engine.run(true);
-  assert.equal(f.calls.length,1);
+  // One incremental request each for events and tasks.
+  assert.equal(f.calls.length,2);
   assert.match(f.calls[0].path,/syncToken=token/);
+  assert.match(f.calls[1].path,/updatedMin=/);
 });
 
 function identified(kind:'event'|'task') {
@@ -294,7 +383,7 @@ test('recover event links by marker and review changed titles without importing 
   f.rows.set(row.id,row);
   await f.engine.run(true);
   const link=f.state.links[f.id];
-  assert.equal(link.review?.google.title,'Google edit');
+  assert.equal(link.review?.google?.title,'Google edit');
   assert.equal(f.local.length,1);
   link.review!.choice='google';
   await f.engine.run(true);
@@ -331,4 +420,20 @@ test('legacy Calendar copies stay untouched and do not produce duplicate notes',
   assert.equal(f.state.links[f.id].remote,'task1');
   assert.equal(f.rows.get(old.id),old);
   assert.ok(f.calls.filter(c=>c.method!=='GET').every(c=>c.path.startsWith(taskPath)));
+});
+test('trashing a note deletes in Google only for its own editable, reviewed link',()=>{
+  assert.equal(deletionPlan(undefined,false),undefined);
+  assert.equal(deletionPlan({kind:'event',label:'x',remote:'r',etag:'e'},false),'delete');
+  assert.equal(deletionPlan({kind:'task',label:'x',remote:'r'},false),'delete');
+  // A copy with the same ID, or a link sync already marked ambiguous, must never delete the original's item.
+  assert.equal(deletionPlan({kind:'event',label:'x',remote:'r',etag:'e'},true),undefined);
+  assert.equal(deletionPlan({kind:'task',label:'x',remote:'r',ambiguous:true},false),undefined);
+  assert.equal(deletionPlan({kind:'task',label:'x',remote:'r',removed:true},false),undefined);
+  // Never sent: forget. Insert result unknown: delete, found by marker later.
+  assert.equal(deletionPlan({kind:'task',label:'x'},false),'forget');
+  assert.equal(deletionPlan({kind:'task',label:'x',sending:true},false),'delete');
+  assert.equal(deletionPlan({kind:'event',label:'x'},false),'delete');
+  // Read-only invitations and conflicts keep the Google item.
+  assert.equal(deletionPlan({kind:'event',label:'x',remote:'r',etag:'e',readonly:true},false),'detach');
+  assert.equal(deletionPlan({kind:'task',label:'x',remote:'r',conflict:true},false),'detach');
 });

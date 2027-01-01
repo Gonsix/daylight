@@ -52,8 +52,7 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
   const reminderSection = useRef<HTMLFieldSetElement>(null);
   const pendingReminderFocus = useRef<number | 'switch' | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteGoogle, setDeleteGoogle] = useState(false);
-  const [sync,setSync] = useState(store.google?.defaultSync('event'));
+  const [sync,setSync] = useState(store.google?.defaultSync());
   const saving = useRef(false);
   const projects = store.items().filter(i => i.kind === 'project' && ((!i.archived && isActive(i)) || i.path === seed.projectPath));
   const set = (key: Exclude<keyof EventInput, 'reminderMinutes' | 'remindersEnabled' | 'allDay'>, value: string) => {
@@ -155,13 +154,12 @@ export function EventForm({ store, seed, close, snapshot }: { store: DaylightSto
     {snapshot?.notes && <div className="daylight-existing-notes">{snapshot.notes}</div>}
     <label className="daylight-form-field"><span>{snapshot ? t("メモを追記") : t("メモ")}</span><textarea rows={3} value={input.memo} onChange={e => set('memo',e.currentTarget.value)} /></label>
     {error && <p className="daylight-error" role="alert">{error}</p>}
-    {confirmDelete && snapshot && store.google?.canDelete(snapshot.path) && <EventSwitch label={t("Googleカレンダーからも削除")} checked={deleteGoogle} onChange={setDeleteGoogle} />}
-    {confirmDelete && <div className="daylight-delete-confirm" role="alert"><p>{t("予定ノートをゴミ箱に移します。")}</p><button type="button" onClick={() => {setDeleteGoogle(false);setConfirmDelete(false);}}>{t("戻る")}</button><button type="button" className="daylight-delete" onClick={() => { void (async () => {
+    {confirmDelete && <div className="daylight-delete-confirm" role="alert"><p>{t("予定ノートをゴミ箱に移します。")}{snapshot && store.google?.canDelete(snapshot.path) && ' '+t("連携中のGoogleの項目も削除します。")}</p><button type="button" onClick={() => setConfirmDelete(false)}>{t("戻る")}</button><button type="button" className="daylight-delete" onClick={() => { void (async () => {
       if (!snapshot || saving.current) return;
       saving.current=true;setBusy(true);setError('');
-      try { await store.deleteEvent(snapshot,deleteGoogle);new Notice(t("予定をゴミ箱に移しました。"));close(); }
+      try { await store.deleteEvent(snapshot);new Notice(t("予定をゴミ箱に移しました。"));close(); }
       catch (e) { setError((e as Error).message);saving.current=false;setBusy(false); }
-    })(); }}>{t("削除する")}</button></div>}
+    })(); }}>{snapshot && store.google?.canDelete(snapshot.path) ? t("Googleからも削除する") : t("削除する")}</button></div>}
     <div className="daylight-form-actions">
       {snapshot && !confirmDelete && <button className="daylight-delete daylight-delete-start" type="button" onClick={() => setConfirmDelete(true)}>{t("削除")}</button>}
       <button type="button" disabled={busy} onClick={close}>{t("キャンセル")}</button><button className="daylight-create" type="submit" aria-keyshortcuts="Meta+Enter" title="⌘ Enter" disabled={busy || !!rangeError || confirmDelete}>{busy ? t("処理中…") : snapshot ? t("保存") : t("作成")}</button>

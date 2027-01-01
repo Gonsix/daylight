@@ -1,7 +1,8 @@
 {
   "予定とタスクを同期します。編集可能な予定の説明欄にDaylight IDを追記します。接続はVaultごとに1台で行ってください。": "Sincroniza eventos y tareas en un dispositivo por bóveda. Las descripciones editables incluirán un ID de Daylight.",
   "新規タスクをGoogle Tasksに送信（予定日があれば終日タスクとして表示）": "Enviar nuevas tareas a Google Tasks. Las tareas con fecha aparecen como tareas de todo el día.",
-  "Googleカレンダーからも削除": "Eliminar también de Google Calendar",
+  "連携中のGoogleの項目も削除します。": "El elemento vinculado en Google también se eliminará.",
+  "Googleからも削除する": "Eliminar aquí y en Google",
   "通知音の種類": "Tono de notificación",
   "通知音の音量": "Volumen de notificación",
   "オリジナル": "Original",

@@ -15,8 +15,10 @@ export function DeleteNoteForm({ store, item, snapshot, close, onDeleted }: {
   const theme = store.theme ?? activeTheme;
   const [busy,setBusy] = useState(false), [error,setError] = useState('');
   const saving = useRef(false);
+  const google = item.kind === 'task' && !!store.google?.canDelete(item.path);
   return <div className="daylight-app daylight-composer" data-daylight-theme={theme}>
     <p>{t("「{0}」のノートをゴミ箱に移します。", item.title)}</p>
+    {google && <p className="daylight-delete-hint">{t("連携中のGoogleの項目も削除します。")}</p>}
     {item.kind === 'project' && <p className="daylight-delete-hint">{t("所属するタスクや予定は削除しません。")}</p>}
     {error && <p className="daylight-error" role="alert">{error}</p>}
     <div className="daylight-form-actions">
@@ -26,7 +28,7 @@ export function DeleteNoteForm({ store, item, snapshot, close, onDeleted }: {
         saving.current=true;setBusy(true);setError('');
         try { await store.deleteNote(snapshot); new Notice(t("ノートをゴミ箱に移しました。")); close(); onDeleted(); }
         catch (e) { setError((e as Error).message); saving.current=false;setBusy(false); }
-      })(); }}>{busy ? t("削除中…") : t("削除する")}</button>
+      })(); }}>{busy ? t("削除中…") : google ? t("Googleからも削除する") : t("削除する")}</button>
     </div>
   </div>;
 }

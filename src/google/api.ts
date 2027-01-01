@@ -3,6 +3,8 @@ import { isRecord } from '../value';
 import { refreshDesktop, revokeDesktop, type DesktopApp, type Tokens } from './desktop';
 
 export class HttpError extends Error {
+  /** The session, account or target failed before the request was sent, so the item itself is not at fault. */
+  fatal = false;
   constructor(public status: number, public reason = '') { super('HTTP '+status+(reason ? ' '+reason : '')); }
 }
 /** Google's machine-readable error code (e.g. accessNotConfigured), never the free-text message. */
@@ -24,6 +26,8 @@ export const taskPath = tasks + 'lists/@default/tasks';
 export const itemPath = (path: string, id: string) => path+'/'+encodeURIComponent(id);
 export interface Page<T> { items?: T[]; nextPageToken?: string; nextSyncToken?: string }
 export interface GoogleApi {
+  /** Refresh and verify the session without sending the request. */
+  prepare?(path: string, method?: string): Promise<void>;
   call<T>(path: string, method?: string, body?: Fields, etag?: string): Promise<T>;
 }
 export async function pages<T>(api: GoogleApi, path: string, params: Record<string,string>) {
@@ -107,8 +111,8 @@ export class Client implements GoogleApi {
     if (typeof this.origin === 'string') await this.broker('revoke',{session:this.session});
     else await revokeDesktop(this.send,this.session);
   }
-  async call<T>(path:string, method = 'GET', body?: Fields, etag?:string): Promise<T> {
-    for (let attempt=0; attempt<2; attempt++) {
+  async prepare(path:string, method = 'GET') {
+    try {
       if (this.stopped) throw new HttpError(0);
       if (!this.access || this.until <= Date.now()) {
         const {access, seconds, refresh} = typeof this.origin === 'string'
@@ -126,6 +130,14 @@ export class Client implements GoogleApi {
       }
       await this.checkTarget(path,method);
       if (this.stopped) throw new HttpError(0);
+    } catch (error) {
+      if (error instanceof HttpError) error.fatal = true;
+      throw error;
+    }
+  }
+  async call<T>(path:string, method = 'GET', body?: Fields, etag?:string): Promise<T> {
+    for (let attempt=0; attempt<2; attempt++) {
+      await this.prepare(path,method);
       const base = path.startsWith(tasks) ? 'https://tasks.googleapis.com/' : 'https://www.googleapis.com/';
       const result = await this.send(base+path,method,{
         Authorization:'Bearer '+this.access, 'Content-Type':'application/json',

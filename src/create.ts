@@ -49,7 +49,7 @@ export function renderCreatedNote(template: string, kind: 'task' | 'project', pr
   const tags = stringList(fm.tags);
   fm.tags = [...new Set([...tags.filter((t: string) => !['task','project','event'].includes(t.replace(/^#/,''))), kind])];
   Object.assign(fm, properties, { 'created at': day });
-  if (kind === 'task') fm.daylight_id = crypto.randomUUID().replace(/-/g,'');
+  if (kind === 'task') fm.daylight_id = properties.daylight_id ?? crypto.randomUUID().replace(/-/g,'');
   if (kind === 'task') {
     delete fm.schedule_start;
     delete fm.schedule_end;

@@ -18,7 +18,7 @@ export function CreateForm({ store, kind, day = '', projectPath = '', initialSta
   const [task, setTask] = useState<TaskInput>({ title: '', status: initialStatus, targetDate: day, due: '', projectPath, parentPath: '', memo: '' });
   const [project, setProject] = useState<ProjectInput>({ title: '', status: 'todo', parentPath: '', workingFolder: '', goal: '', memo: '' });
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const [sync,setSync] = useState(store.google?.defaultSync('task'));
+  const [sync,setSync] = useState(store.google?.defaultSync());
   const saving = useRef(false);
   const isTask = kind === 'task', input = isTask ? task : project;
   const set = (key: keyof TaskInput | keyof ProjectInput, value: string) => {

@@ -1,7 +1,8 @@
 import { parseYaml, stringifyYaml, TFile } from 'obsidian';
 import { eventDocument } from '../event';
 import { taskDocument } from '../task';
-import { dayKey, titleFor } from '../model';
+import { renderCreatedNote } from '../create';
+import { dayKey, parseWorkSessions, titleFor } from '../model';
 import { migrateWorkFields, recordWorkStatus } from '../execution';
 import type { DaylightStore } from '../store';
 import { Conflict, type Fields, type Kind, type Schedule, safeName } from './properties';
@@ -78,6 +79,20 @@ export class VaultNotes implements Notes {
     return {id,kind:'event',title,path,fm};
   }
 
+  async importTask(id:string, task:{title:string; targetDate:string|null}):Promise<Note> {
+    const title = safeName(task.title);
+    const template = this.app.vault.getAbstractFileByPath(this.store.storage.template('task'));
+    if (!(template instanceof TFile)) throw new Conflict();
+    const content = renderCreatedNote(await this.app.vault.read(template),'task',
+      {status:'todo',target_date:task.targetDate,daylight_id:id},'',dayKey(),yaml);
+    let path = '';
+    await this.store.withGoogleWrite(async () => {
+      path = this.destination(title,task.targetDate ?? 'TBD','','task');
+      await this.app.vault.create(path,content);
+    });
+    return {id,kind:'task',title,path,fm:taskDocument(content,yaml).fm};
+  }
+
   async update(note:Note, edit:NoteEdit) {
     const file = this.app.vault.getAbstractFileByPath(note.path);
     if (!(file instanceof TFile)) throw new Conflict();
@@ -95,11 +110,14 @@ export class VaultNotes implements Notes {
     }
     if (edit.completed !== undefined) {
       fm.status = 'done';
-      try { recordWorkStatus(fm,note.fm.status,edit.completed); } catch { throw new Conflict(); }
+      // Google may report a completion from just before the running session started. Close that session at its start.
+      const open = parseWorkSessions(fm.task_sessions,fm.task_start,fm.task_end).at(-1);
+      const completed = open?.end === null ? Math.max(open.start,edit.completed) : edit.completed;
+      try { recordWorkStatus(fm,note.fm.status,completed); } catch { throw new Conflict(); }
     }
     if (edit.removed) {
       fm.google_deleted = true;
-      fm.reminders_enabled = false;
+      if (note.kind === 'event') fm.reminders_enabled = false;
     }
     await this.store.withGoogleWrite(async () => {
       const day = edit.task ? edit.task.targetDate ?? 'TBD' : edit.event?.start.slice(0,10);
