@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.5
+
+- Select several projects to show the tasks of all of them on the board. Click a project again or use its chip to remove it, or press Esc to clear the selection.
+- Tasks created in the default Google Tasks list now appear in Daylight, and tasks completed there become done. Daylight adds its ID to the notes of imported Google tasks. Tasks left untouched in Google since before this update are not imported.
+- Deletions now sync both ways. Deleting a linked task or event in Daylight also deletes it in Google. A task deleted in Google leaves the Daylight views, and its note stays in your vault. Moving a Google task to another list counts as deleting it.
+- New events and tasks sync to Google by default while you are connected. Turn this off for each item when you create it.
+- Settings now let you resolve tasks edited on both sides, and items edited in Daylight but deleted in Google.
+- Automatic sync keeps running after a failed request, and one rejected item no longer stops the others.
+- Switching an event between all-day and timed, and tasks created while offline, now reach Google reliably. Editing the Daylight block in a Google description no longer stops title and time changes.
+
 ## 0.6.4
 
 - Pressing Esc now cancels a pending time range for a new event wherever the focus is. Esc still goes to text fields, open menus, and dialogs first.
